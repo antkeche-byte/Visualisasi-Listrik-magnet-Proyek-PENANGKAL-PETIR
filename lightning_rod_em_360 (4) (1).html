@@ -1,0 +1,3308 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LaplaceField — Simulasi Medan Penangkal Petir</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background-color: #F6F4EF;
+      color: #2B2A27;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+      font-family: 'Inter', sans-serif;
+    }
+
+    /* Full-Viewport Fixed Containers (100vw x 100vh, Zero Empty Whitespace) */
+    #hero-view {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      opacity: 1;
+      transition: opacity 0.25s ease;
+      z-index: 20;
+    }
+
+    #sim-view {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      display: none;
+      flex-direction: column;
+      background-color: #F6F4EF;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      z-index: 10;
+    }
+
+    /* 3-Column Engineering Workbench Grid */
+    .workbench-grid {
+      display: grid;
+      grid-template-columns: 280px 1fr 320px;
+      height: calc(100vh - 54px);
+      width: 100vw;
+      overflow: hidden;
+    }
+
+    @media (max-width: 1120px) {
+      .workbench-grid {
+        grid-template-columns: 256px 1fr 296px;
+      }
+    }
+
+    @media (max-width: 860px) {
+      .workbench-grid {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto 420px auto;
+        overflow-y: auto;
+      }
+    }
+
+    /* Precision Range Sliders */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      background: #E6E1D6;
+      border-radius: 999px;
+      outline: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #5A7FA0;
+      border: 2px solid #FDFCF9;
+      box-shadow: 0 1px 3px rgba(60, 55, 45, 0.22);
+      cursor: pointer;
+      transition: transform 0.12s ease, background-color 0.12s ease;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+      background: #486B8A;
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #5A7FA0;
+      border: 2px solid #FDFCF9;
+      box-shadow: 0 1px 3px rgba(60, 55, 45, 0.22);
+      cursor: pointer;
+    }
+
+    input[type="range"]:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* Subtle Scrollbars for Sidebars */
+    .panel-scroll::-webkit-scrollbar {
+      width: 5px;
+    }
+
+    .panel-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    .panel-scroll::-webkit-scrollbar-thumb {
+      background: #D5CEBF;
+      border-radius: 999px;
+    }
+
+    .panel-scroll::-webkit-scrollbar-thumb:hover {
+      background: #A8A296;
+    }
+
+    /* Tema lembut & transisi */
+    body { background-color: #F6F4EF; }
+    .uppercase { text-transform: none !important; letter-spacing: 0.005em !important; }
+    .tracking-wide, .tracking-wider { letter-spacing: 0.01em !important; }
+    input[type="checkbox"] { accent-color: #5A7FA0; }
+    button, label, .shape-card, .preset-btn {
+      transition: transform .28s cubic-bezier(.2,.8,.2,1), background-color .35s ease, border-color .35s ease,
+                  color .35s ease, box-shadow .35s ease, opacity .3s ease;
+    }
+    button:not(:disabled):hover, .shape-card:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(60,55,45,.08); }
+    button:active, .shape-card:active { transform: scale(.97); transition-duration: .1s; }
+    .fx-pulse { animation: fxPulse .5s ease-out; }
+    @keyframes fxPulse { 0% { box-shadow: 0 0 0 0 rgba(90,127,160,.35); } 100% { box-shadow: 0 0 0 10px rgba(90,127,160,0); } }
+    #sim-canvas.fx-morph { animation: fxMorph .55s cubic-bezier(.2,.8,.2,1); }
+    @keyframes fxMorph { 0% { opacity: .35; filter: blur(3px); transform: scale(.985); } 100% { opacity: 1; filter: none; transform: none; } }
+    #info-modal:not(.hidden) { animation: fxFade .3s ease; }
+    #info-modal:not(.hidden) > div { animation: fxPop .4s cubic-bezier(.2,.8,.2,1); }
+    @keyframes fxFade { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes fxPop { from { opacity: 0; transform: translateY(12px) scale(.97); } to { opacity: 1; transform: none; } }
+    #toast { transform: translateY(10px); transition: opacity .35s ease, transform .35s cubic-bezier(.2,.8,.2,1) !important; }
+    #toast:not(.opacity-0) { transform: none; }
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition-duration: .01ms !important; } }
+  </style>
+</head>
+<body>
+
+  <!-- ====================================================================== -->
+  <!-- VIEW 1: HERO LANDING PAGE (#hero-view, 100vw x 100vh FIXED)            -->
+  <!-- ====================================================================== -->
+  <section id="hero-view">
+    <canvas id="hero-canvas" class="absolute inset-0 w-full h-full block"></canvas>
+
+    <!-- Top Navigation Bar (Clean Engineering Style) -->
+    <header class="relative z-10 w-full h-[54px] px-5 lg:px-8 flex items-center justify-between bg-white/95 backdrop-blur-md border-b border-[#E6E1D6]">
+      <div class="flex items-center gap-3">
+        <!-- Geometric Electrostatic Brand Mark -->
+        <div class="w-8 h-8 rounded-lg bg-[#5A7FA0] flex items-center justify-center text-white shrink-0">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v18M8 7l4-4 4 4M6 13c2.5-1.5 9.5-1.5 12 0M5 17c3.5-1.5 10.5-1.5 14 0" />
+          </svg>
+        </div>
+        <div class="flex flex-col">
+          <span class="text-sm font-bold tracking-tight text-[#2B2A27] leading-none">LaplaceField Studio</span>
+          <span class="hidden sm:inline text-[10.5px] text-[#8A857A] mt-0.5">Simulasi medan penangkal petir</span>
+        </div>
+      </div>
+
+      <nav class="flex items-center gap-1.5 sm:gap-2">
+        <button id="hero-nav-beranda" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-[#5A7FA0] bg-[#EDF1F4] border border-[#D8E3EB] cursor-pointer">
+          Beranda
+        </button>
+        <button id="hero-nav-sim" class="px-3 py-1.5 rounded-lg text-xs font-medium text-[#6B675E] hover:text-[#2B2A27] hover:bg-[#F6F4EF] transition cursor-pointer">
+          Simulasi
+        </button>
+        <button id="hero-nav-info" class="px-3 py-1.5 rounded-lg text-xs font-medium text-[#6B675E] hover:text-[#2B2A27] hover:bg-[#F6F4EF] transition cursor-pointer">
+          Informasi
+        </button>
+        <span class="hidden sm:inline-block h-4 w-px bg-[#E6E1D6] mx-1"></span>
+        <button id="header-start-sim" class="px-3.5 py-1.5 rounded-lg bg-[#5A7FA0] hover:bg-[#486B8A] text-white text-xs font-semibold transition cursor-pointer">
+          Mulai Simulasi
+        </button>
+      </nav>
+    </header>
+
+    <!-- Floating Editorial Hero Card -->
+    <div class="relative z-10 w-full max-w-[1400px] mx-auto px-5 lg:px-10 my-auto">
+      <div class="max-w-[540px] bg-white/95 backdrop-blur-md border border-[#E6E1D6] rounded-2xl p-6 sm:p-8 shadow-sm">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#EDF1F4] border border-[#D8E3EB] text-[#5A7FA0] text-xs font-semibold mb-4">
+          <span class="w-1.5 h-1.5 rounded-full bg-[#5A7FA0]"></span>
+          <span>Persamaan Laplace &bull; Biot-Savart</span>
+        </div>
+
+        <h1 class="text-2xl sm:text-[29px] font-bold tracking-tight text-[#2B2A27] leading-[1.24]">
+          Medan listrik dan magnet di sekitar ujung penangkal petir
+        </h1>
+
+        <p class="mt-3.5 text-sm text-[#6B675E] leading-relaxed">
+          Simulasi tiga dimensi penguatan medan listrik, garis ekuipotensial, dan medan magnet di sekitar ujung penangkal petir, dengan pembanding solusi eksak setengah bola.
+        </p>
+
+        <div class="mt-6 flex flex-wrap items-center gap-3">
+          <button id="btn-start-sim" class="px-5 py-2.5 rounded-xl bg-[#5A7FA0] hover:bg-[#486B8A] text-white text-sm font-semibold transition flex items-center gap-2 cursor-pointer">
+            <span>Mulai Simulasi</span>
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6l6 6-6 6" />
+            </svg>
+          </button>
+
+          <button id="btn-hero-info" class="px-5 py-2.5 rounded-xl bg-white hover:bg-[#F6F4EF] border border-[#E6E1D6] text-[#2B2A27] text-sm font-semibold transition cursor-pointer">
+            Informasi
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom-Left Minimalist Controls: ONLY 'Jeda' & 'Suara: Aktif / Hening' -->
+    <div class="relative z-10 w-full px-5 lg:px-8 pb-5 flex items-center gap-2">
+      <button id="btn-hero-pause" class="px-3.5 py-1.5 rounded-xl bg-white/95 hover:bg-white backdrop-blur-md border border-[#E6E1D6] text-xs font-semibold text-[#2B2A27] transition flex items-center gap-1.5 shadow-2xs cursor-pointer">
+        <span id="hero-pause-icon" class="text-[10px]">&#10074;&#10074;</span>
+        <span id="hero-pause-text">Jeda</span>
+      </button>
+
+      <button id="btn-hero-audio" class="px-3.5 py-1.5 rounded-xl bg-white/95 hover:bg-white backdrop-blur-md border border-[#E6E1D6] text-xs font-semibold text-[#2B2A27] transition flex items-center gap-1.5 shadow-2xs cursor-pointer">
+        <svg id="audio-icon-on" class="w-3.5 h-3.5 text-[#5A7FA0]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14" />
+        </svg>
+        <svg id="audio-icon-off" class="hidden w-3.5 h-3.5 text-[#8A857A]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6" />
+        </svg>
+        <span id="hero-audio-text">Suara: Aktif</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- ====================================================================== -->
+  <!-- VIEW 2: INTERACTIVE 360° SIMULATION WORKSPACE (#sim-view, 100vwx100vh) -->
+  <!-- ====================================================================== -->
+  <section id="sim-view">
+    <!-- Top Header Bar (54px Height, #FDFCF9, border-b #E6E1D6) -->
+    <header class="h-[54px] w-full bg-white border-b border-[#E6E1D6] px-4 flex items-center justify-between shrink-0 gap-3">
+      <!-- Left: Back to Beranda + Active Module Title -->
+      <div class="flex items-center gap-3 shrink-0">
+        <button id="sim-btn-beranda" class="px-3 py-1.5 rounded-lg bg-[#F6F4EF] hover:bg-[#EFEBE2] border border-[#E6E1D6] text-xs font-semibold text-[#2B2A27] transition flex items-center gap-1.5 cursor-pointer">
+          <svg class="w-3.5 h-3.5 text-[#6B675E]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+          </svg>
+          <span>Beranda</span>
+        </button>
+
+        <span class="h-4 w-px bg-[#E6E1D6]"></span>
+
+        <div class="hidden sm:flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-[#5A7FA0]"></span>
+          <span class="text-xs font-bold text-[#2B2A27]">Simulasi Medan Penangkal Petir</span>
+        </div>
+      </div>
+
+      <!-- Center: 4 One-Click Presets -->
+      <div class="flex items-center gap-1.5 overflow-x-auto">
+        <button data-preset="tapered" class="preset-btn px-3 py-1.5 rounded-lg bg-[#5A7FA0] border border-[#5A7FA0] text-xs font-semibold text-white transition whitespace-nowrap cursor-pointer">
+          Tirus Membulat
+        </button>
+        <button data-preset="conical" class="preset-btn px-3 py-1.5 rounded-lg bg-white hover:bg-[#F6F4EF] border border-[#E6E1D6] text-xs font-medium text-[#6B675E] transition whitespace-nowrap cursor-pointer">
+          Ujung Kerucut
+        </button>
+        <button data-preset="flat" class="preset-btn px-3 py-1.5 rounded-lg bg-white hover:bg-[#F6F4EF] border border-[#E6E1D6] text-xs font-medium text-[#6B675E] transition whitespace-nowrap cursor-pointer">
+          Silinder Datar
+        </button>
+        <button data-preset="hemisphere" class="preset-btn px-3 py-1.5 rounded-lg bg-white hover:bg-[#F6F4EF] border border-[#E6E1D6] text-xs font-medium text-[#6B675E] transition whitespace-nowrap cursor-pointer">
+          Validasi &frac12; Bola
+        </button>
+      </div>
+
+      <!-- Right: Informasi & Ekspor CSV -->
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btn-sim-info" class="px-3 py-1.5 rounded-lg bg-white hover:bg-[#F6F4EF] border border-[#E6E1D6] text-xs font-semibold text-[#2B2A27] transition whitespace-nowrap cursor-pointer">
+          Informasi
+        </button>
+        <button id="btn-export-csv" class="px-3 py-1.5 rounded-lg bg-[#5A7FA0] hover:bg-[#486B8A] text-white text-xs font-semibold transition whitespace-nowrap cursor-pointer">
+          Ekspor CSV
+        </button>
+      </div>
+    </header>
+
+    <!-- 3-Column Engineering Workbench Grid -->
+    <div class="workbench-grid">
+
+      <!-- ================================================================== -->
+      <!-- LEFT PARAMETER SIDEBAR (280px, #FDFCF9, border-r #E6E1D6)          -->
+      <!-- ================================================================== -->
+      <aside class="bg-white border-r border-[#E6E1D6] p-3.5 panel-scroll overflow-y-auto flex flex-col gap-3">
+
+        <!-- Card 1: 4 Visual Profile Selector Cards -->
+        <div class="rounded-xl border border-[#E6E1D6] bg-white p-3 shadow-[0_1px_2px_rgba(60, 55, 45,0.04)]">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-[#6B675E] mb-2.5">
+            Profil Geometri Ujung
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <!-- Tirus Membulat -->
+            <button data-shape="tapered" class="shape-card flex flex-col items-center justify-center gap-1.5 p-2.5 rounded-xl border border-[#5A7FA0] bg-[#F6F4EF] text-[#2B2A27] transition cursor-pointer">
+              <svg class="w-7 h-7 text-[#5A7FA0]" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M9 24V13L12.2 5.5C12.8 4.2 15.2 4.2 15.8 5.5L19 13V24" stroke-linecap="round" stroke-linejoin="round" />
+                <line x1="6" y1="24" x2="22" y2="24" stroke-linecap="round" />
+              </svg>
+              <span class="text-[11px] font-semibold leading-tight text-center">Tirus Membulat</span>
+            </button>
+
+            <!-- Ujung Kerucut -->
+            <button data-shape="conical" class="shape-card flex flex-col items-center justify-center gap-1.5 p-2.5 rounded-xl border border-[#E6E1D6] bg-white hover:bg-[#F6F4EF] text-[#6B675E] transition cursor-pointer">
+              <svg class="w-7 h-7" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M9 24V13L14 4L19 13V24" stroke-linecap="round" stroke-linejoin="round" />
+                <line x1="6" y1="24" x2="22" y2="24" stroke-linecap="round" />
+              </svg>
+              <span class="text-[11px] font-medium leading-tight text-center">Ujung Kerucut</span>
+            </button>
+
+            <!-- Silinder Datar -->
+            <button data-shape="flat" class="shape-card flex flex-col items-center justify-center gap-1.5 p-2.5 rounded-xl border border-[#E6E1D6] bg-white hover:bg-[#F6F4EF] text-[#6B675E] transition cursor-pointer">
+              <svg class="w-7 h-7" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M9 24V7.5C9 6.7 9.7 6 10.5 6H17.5C18.3 6 19 6.7 19 7.5V24" stroke-linecap="round" stroke-linejoin="round" />
+                <line x1="6" y1="24" x2="22" y2="24" stroke-linecap="round" />
+              </svg>
+              <span class="text-[11px] font-medium leading-tight text-center">Silinder Datar</span>
+            </button>
+
+            <!-- Setengah Bola -->
+            <button data-shape="hemisphere" class="shape-card flex flex-col items-center justify-center gap-1.5 p-2.5 rounded-xl border border-[#E6E1D6] bg-white hover:bg-[#F6F4EF] text-[#6B675E] transition cursor-pointer">
+              <svg class="w-7 h-7" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M6 22A8 8 0 0 1 22 22" stroke-linecap="round" />
+                <line x1="4" y1="22" x2="24" y2="22" stroke-linecap="round" />
+              </svg>
+              <span class="text-[11px] font-medium leading-tight text-center">Setengah Bola</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Card 2: Parameter Geometris & Fisis -->
+        <div class="rounded-xl border border-[#E6E1D6] bg-white p-3 space-y-3 shadow-[0_1px_2px_rgba(60, 55, 45,0.04)]">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-[#6B675E]">
+            Parameter Geometris &amp; Fisis
+          </div>
+
+          <!-- Tinggi Batang H -->
+          <div>
+            <div class="flex items-center justify-between text-xs mb-1.5">
+              <label for="sl-H" class="text-[#6B675E] font-medium">Tinggi Batang (H)</label>
+              <span id="badge-H" class="tabular-nums text-[11px] font-semibold text-[#2B2A27] bg-[#F6F4EF] border border-[#E6E1D6] px-2 py-0.5 rounded-md">
+                2.00 m
+              </span>
+            </div>
+            <input id="sl-H" type="range" min="0.50" max="5.00" step="0.05" value="2.00" />
+          </div>
+
+          <!-- Jari-jari Badan Rb -->
+          <div id="group-Rb">
+            <div class="flex items-center justify-between text-xs mb-1.5">
+              <label for="sl-Rb" class="text-[#6B675E] font-medium">Jari-jari Badan (Rb)</label>
+              <span id="badge-Rb" class="tabular-nums text-[11px] font-semibold text-[#2B2A27] bg-[#F6F4EF] border border-[#E6E1D6] px-2 py-0.5 rounded-md">
+                5.0 cm
+              </span>
+            </div>
+            <input id="sl-Rb" type="range" min="1.5" max="15.0" step="0.5" value="5.0" />
+          </div>
+
+          <!-- Jari-jari Ujung Rtip -->
+          <div id="group-Rtip">
+            <div class="flex items-center justify-between text-xs mb-1.5">
+              <label for="sl-Rtip" class="text-[#6B675E] font-medium">Jari-jari Ujung (Rtip)</label>
+              <span id="badge-Rtip" class="tabular-nums text-[11px] font-semibold text-[#2B2A27] bg-[#F6F4EF] border border-[#E6E1D6] px-2 py-0.5 rounded-md">
+                1.5 cm
+              </span>
+            </div>
+            <input id="sl-Rtip" type="range" min="0.2" max="15.0" step="0.1" value="1.5" />
+          </div>
+
+          <!-- Medan Awan E0 -->
+          <div class="pt-2 border-t border-[#EFEBE2]">
+            <div class="flex items-center justify-between text-xs mb-1.5">
+              <label for="sl-E0" class="text-[#6B675E] font-medium">Medan Awan (E0)</label>
+              <span id="badge-E0" class="tabular-nums text-[11px] font-semibold text-[#2B2A27] bg-[#F6F4EF] border border-[#E6E1D6] px-2 py-0.5 rounded-md">
+                50 kV/m
+              </span>
+            </div>
+            <input id="sl-E0" type="range" min="10" max="150" step="1" value="50" />
+          </div>
+
+          <!-- Arus Puncak Petir I0 -->
+          <div>
+            <div class="flex items-center justify-between text-xs mb-1.5">
+              <label for="sl-I0" class="text-[#6B675E] font-medium">Arus Puncak Petir (I0)</label>
+              <span id="badge-I0" class="tabular-nums text-[11px] font-semibold text-[#2B2A27] bg-[#F6F4EF] border border-[#E6E1D6] px-2 py-0.5 rounded-md">
+                30 kA
+              </span>
+            </div>
+            <input id="sl-I0" type="range" min="5" max="100" step="1" value="30" />
+          </div>
+        </div>
+
+        <!-- Card 3: Tampilan Layer Medan -->
+        <div class="rounded-xl border border-[#E6E1D6] bg-white p-3 space-y-2 shadow-[0_1px_2px_rgba(60, 55, 45,0.04)]">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-[#6B675E]">
+            Tampilan Medan
+          </div>
+
+          <label class="flex items-center justify-between py-1 px-2 rounded-lg hover:bg-[#F6F4EF] text-xs font-medium text-[#2B2A27] cursor-pointer">
+            <span class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-[#5A7FA0]"></span>
+              <span>Medan Listrik E</span>
+            </span>
+            <input id="chk-E" type="checkbox" checked class="w-3.5 h-3.5 rounded accent-[#5A7FA0]" />
+          </label>
+
+          <label class="flex items-center justify-between py-1 px-2 rounded-lg hover:bg-[#F6F4EF] text-xs font-medium text-[#2B2A27] cursor-pointer">
+            <span class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-[#6C9A82]"></span>
+              <span>Medan Magnet B</span>
+            </span>
+            <input id="chk-B" type="checkbox" checked class="w-3.5 h-3.5 rounded accent-[#6C9A82]" />
+          </label>
+
+          <label class="flex items-center justify-between py-1 px-2 rounded-lg hover:bg-[#F6F4EF] text-xs font-medium text-[#2B2A27] cursor-pointer">
+            <span class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-[#A9C3D6]"></span>
+              <span>Ekuipotensial</span>
+            </span>
+            <input id="chk-V" type="checkbox" checked class="w-3.5 h-3.5 rounded accent-[#5A7FA0]" />
+          </label>
+
+          <label class="flex items-center justify-between py-1 px-2 rounded-lg hover:bg-[#F6F4EF] text-xs font-medium text-[#2B2A27] cursor-pointer">
+            <span class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-[#486B8A]"></span>
+              <span>Batas Tembus Udara 3 MV/m</span>
+            </span>
+            <input id="chk-BD" type="checkbox" checked class="w-3.5 h-3.5 rounded accent-[#5A7FA0]" />
+          </label>
+        </div>
+
+      </aside>
+
+      <!-- ================================================================== -->
+      <!-- CENTER INTERACTIVE 360° CANVAS (1fr, #F6F4EF)                      -->
+      <!-- ================================================================== -->
+      <main class="relative w-full h-full overflow-hidden bg-[#F6F4EF] select-none">
+        <canvas id="sim-canvas" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
+
+        <!-- Floating Top Toolbar Pill -->
+        <div class="absolute top-3 left-3 right-3 z-10 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+          <div class="pointer-events-auto inline-flex flex-wrap items-center gap-1.5 bg-white/95 backdrop-blur-md border border-[#E6E1D6] rounded-xl p-1 shadow-2xs">
+            <!-- View Toggle -->
+            <div class="inline-flex p-0.5 rounded-lg bg-[#F6F4EF] border border-[#E6E1D6]">
+              <button id="btn-view-360" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-[#5A7FA0] text-white transition cursor-pointer">
+                Tampilan 3D 360&deg;
+              </button>
+              <button id="btn-view-2d" class="px-2.5 py-1 rounded-md text-xs font-medium text-[#6B675E] hover:text-[#2B2A27] transition cursor-pointer">
+                Penampang 2D (r, z)
+              </button>
+            </div>
+
+            <span class="h-4 w-px bg-[#E6E1D6] mx-0.5"></span>
+
+            <!-- Vector Animation Pause/Resume -->
+            <button id="btn-vec-pause" class="px-2.5 py-1 rounded-lg bg-white hover:bg-[#F6F4EF] border border-[#E6E1D6] text-xs font-semibold text-[#2B2A27] transition flex items-center gap-1.5 cursor-pointer">
+              <span id="vec-pause-icon" class="text-[10px]">&#10074;&#10074;</span>
+              <span id="vec-pause-text">Jeda Animasi</span>
+            </button>
+
+            <!-- Reset Camera -->
+            <button id="btn-reset-cam" class="px-2.5 py-1 rounded-lg bg-white hover:bg-[#F6F4EF] border border-[#E6E1D6] text-xs font-medium text-[#6B675E] hover:text-[#2B2A27] transition cursor-pointer">
+              Reset Kamera
+            </button>
+          </div>
+        </div>
+
+        <!-- Bottom-Left Clean Legend & Interaction Hint -->
+        <div class="pointer-events-none absolute bottom-3 left-3 z-10 bg-white/95 backdrop-blur-md border border-[#E6E1D6] rounded-xl px-3 py-1.5 text-[11px] text-[#6B675E] flex flex-wrap items-center gap-3 shadow-2xs">
+          <span class="flex items-center gap-1.5 font-semibold text-[#2B2A27]">
+            <span class="w-2.5 h-2.5 rounded-full bg-[#5A7FA0] inline-block"></span>
+            Vektor E
+          </span>
+          <span class="flex items-center gap-1.5 font-semibold text-[#2B2A27]">
+            <span class="w-2.5 h-2.5 rounded-full bg-[#6C9A82] inline-block"></span>
+            Vektor B
+          </span>
+          <span class="flex items-center gap-1.5 font-semibold text-[#2B2A27]">
+            <span class="w-2.5 h-2.5 rounded-full bg-[#C4694F] inline-block"></span>
+            Probe Terpilih
+          </span>
+          <span class="text-[#E6E1D6]">|</span>
+          <span>Seret untuk memutar &bull; Klik panah untuk melihat nilai di titik itu</span>
+        </div>
+
+        <!-- Floating Vector Hover Tooltip -->
+        <div id="vector-tooltip" class="hidden pointer-events-none absolute z-20 bg-white border border-[#E6E1D6] rounded-xl px-3 py-2 text-[11px] shadow-sm space-y-0.5">
+          <div id="tt-head" class="font-semibold text-[#2B2A27] border-b border-[#E6E1D6] pb-1 mb-1">Vektor Medan Listrik E</div>
+          <div class="tabular-nums text-[#6B675E]" id="tt-rz">r = 0.00 m, z = 0.00 m</div>
+          <div class="tabular-nums text-[#6B675E]" id="tt-v">V = 0.0 kV</div>
+          <div class="tabular-nums font-semibold text-[#5A7FA0]" id="tt-e">|E| = 0.0 kV/m</div>
+          <div class="tabular-nums font-semibold text-[#6C9A82]" id="tt-b">|B| = 0.00 mT</div>
+        </div>
+      </main>
+
+      <!-- ================================================================== -->
+      <!-- RIGHT ANALYSIS & CHARTS PANEL (320px, #FDFCF9, border-l #E6E1D6)   -->
+      <!-- ================================================================== -->
+      <aside class="bg-white border-l border-[#E6E1D6] p-3 panel-scroll overflow-y-auto flex flex-col gap-2.5">
+
+        <!-- Top Row: 3 Uniform White Metric Cards -->
+        <div class="grid grid-cols-3 gap-2">
+          <div class="rounded-xl border border-[#E6E1D6] bg-white p-2.5 shadow-[0_1px_2px_rgba(60, 55, 45,0.04)]">
+            <div class="text-[10px] font-medium text-[#6B675E] leading-tight">Faktor Penguatan &beta;</div>
+            <div id="card-beta" class="tabular-nums text-base font-bold text-[#2B2A27] mt-1">0.00</div>
+            <div id="card-beta-sub" class="tabular-nums text-[9.5px] text-[#6B675E] truncate">E_tip / E0</div>
+          </div>
+
+          <div class="rounded-xl border border-[#E6E1D6] bg-white p-2.5 shadow-[0_1px_2px_rgba(60, 55, 45,0.04)]">
+            <div class="text-[10px] font-medium text-[#6B675E] leading-tight">Medan Puncak E_max</div>
+            <div class="tabular-nums text-base font-bold text-[#2B2A27] mt-1">
+              <span id="card-emax">0.00</span> <span class="text-[9.5px] font-medium text-[#6B675E]">MV/m</span>
+            </div>
+            <div id="card-bd-sub" class="text-[9.5px] text-[#6B675E] truncate">&lt; 3.0 MV/m</div>
+          </div>
+
+          <div class="rounded-xl border border-[#E6E1D6] bg-white p-2.5 shadow-[0_1px_2px_rgba(60, 55, 45,0.04)]">
+            <div class="text-[10px] font-medium text-[#6B675E] leading-tight">Medan Magnet Lokal |B|</div>
+            <div class="tabular-nums text-base font-bold text-[#2B2A27] mt-1">
+              <span id="card-bprobe">0.00</span> <span class="text-[9.5px] font-medium text-[#6B675E]">mT</span>
+            </div>
+            <div class="tabular-nums text-[9.5px] text-[#6B675E] truncate">Pada titik probe</div>
+          </div>
+        </div>
+
+        <!-- Selected Vector Probe Bar ('Titik Vektor Terpilih') — Uniform Neutral Style -->
+        <div class="rounded-xl border border-[#E6E1D6] bg-white p-2.5 space-y-1.5 shadow-[0_1px_2px_rgba(60, 55, 45,0.04)]">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] font-semibold text-[#2B2A27]">Titik Vektor Terpilih</span>
+            <span id="probe-rz-badge" class="tabular-nums text-[10.5px] font-semibold text-[#4A4740] bg-[#F6F4EF] border border-[#E6E1D6] px-2 py-0.5 rounded-md">
+              r = 0.18 m, z = 2.00 m
+            </span>
+          </div>
+
+          <div class="grid grid-cols-3 gap-1.5 pt-0.5 text-[10.5px]">
+            <div class="bg-[#F6F4EF] border border-[#E6E1D6] rounded-lg px-2 py-1">
+              <span class="text-[#6B675E] block text-[9px]">Lokal |E|</span>
+              <span id="probe-e-val" class="tabular-nums font-semibold text-[#2B2A27]">0.0 kV/m</span>
+            </div>
+            <div class="bg-[#F6F4EF] border border-[#E6E1D6] rounded-lg px-2 py-1">
+              <span class="text-[#6B675E] block text-[9px]">Lokal |B|</span>
+              <span id="probe-b-val" class="tabular-nums font-semibold text-[#2B2A27]">0.00 mT</span>
+            </div>
+            <div class="bg-[#F6F4EF] border border-[#E6E1D6] rounded-lg px-2 py-1">
+              <span class="text-[#6B675E] block text-[9px]">Potensial V</span>
+              <span id="probe-v-val" class="tabular-nums font-semibold text-[#2B2A27]">0.0 kV</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Chart 1: Peluruhan Medan Aksial E(s) -->
+        <div class="rounded-xl border border-[#E6E1D6] bg-white p-2.5 shadow-[0_1px_2px_rgba(60, 55, 45,0.04)]">
+          <div class="flex items-center justify-between gap-1 mb-1.5">
+            <span class="text-[11px] font-semibold text-[#2B2A27]">Peluruhan Medan Aksial E(s)</span>
+            <div class="flex items-center gap-1">
+              <button id="btn-pin-curve" class="px-2 py-0.5 rounded-md bg-white hover:bg-[#F6F4EF] border border-[#E6E1D6] text-[#2B2A27] text-[10px] font-semibold transition cursor-pointer">
+                Sematkan Kurva
+              </button>
+              <button id="btn-clear-pin" class="px-1.5 py-0.5 rounded-md bg-white hover:bg-[#F6F4EF] border border-[#E6E1D6] text-[#6B675E] text-[10px] font-medium transition cursor-pointer">
+                Hapus
+              </button>
+            </div>
+          </div>
+          <div class="w-full h-[136px]">
+            <canvas id="chart-axial" class="w-full h-full block"></canvas>
+          </div>
+        </div>
+
+        <!-- Chart 2: Profil Radial E(r) & B(r) -->
+        <div class="rounded-xl border border-[#E6E1D6] bg-white p-2.5 shadow-[0_1px_2px_rgba(60, 55, 45,0.04)]">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-[11px] font-semibold text-[#2B2A27]">Profil Radial E(r) &amp; B(r)</span>
+            <span id="lbl-chart2-z" class="tabular-nums text-[10px] text-[#6B675E]">z = 2.00 m</span>
+          </div>
+          <div class="w-full h-[136px]">
+            <canvas id="chart-radial" class="w-full h-full block"></canvas>
+          </div>
+        </div>
+
+        <!-- Chart 3: Respon Impuls Petir 10/350 µs -->
+        <div class="rounded-xl border border-[#E6E1D6] bg-white p-2.5 shadow-[0_1px_2px_rgba(60, 55, 45,0.04)]">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-[11px] font-semibold text-[#2B2A27]">Impuls Petir 10/350 &mu;s</span>
+            <span id="lbl-chart3-r" class="tabular-nums text-[10px] text-[#6B675E]">r = 0.18 m</span>
+          </div>
+          <div class="w-full h-[136px]">
+            <canvas id="chart-impulse" class="w-full h-full block"></canvas>
+          </div>
+        </div>
+
+      </aside>
+    </div>
+  </section>
+
+  <!-- ====================================================================== -->
+  <!-- MODAL: INFORMASI RISET & PENAMPIL DOKUMEN PAPER (PDF)                  -->
+  <!-- ====================================================================== -->
+  <div id="info-modal" class="hidden fixed inset-0 z-50 bg-[#2B2A27]/40 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white border border-[#E6E1D6] rounded-2xl max-w-3xl w-full max-h-[88vh] flex flex-col shadow-lg overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-[#E6E1D6] flex items-center justify-between bg-white">
+        <div class="flex items-center gap-2.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-[#5A7FA0]"></span>
+          <h3 class="text-sm sm:text-base font-bold text-[#2B2A27]">
+            Dokumen Penelitian (PDF)
+          </h3>
+        </div>
+        <button id="btn-close-modal" class="w-7 h-7 rounded-lg bg-[#F6F4EF] hover:bg-[#E6E1D6] border border-[#E6E1D6] text-[#2B2A27] font-bold text-sm flex items-center justify-center transition cursor-pointer">
+          &times;
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-4 text-xs sm:text-sm text-[#6B675E] leading-relaxed">
+        <!-- PDF Action Box -->
+        <div class="rounded-xl border border-[#E6E1D6] bg-[#F6F4EF] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div class="font-semibold text-[#2B2A27] text-xs sm:text-sm">Laporan Teknis (PDF)</div>
+            <div class="text-xs text-[#6B675E] mt-0.5">Buka tautan paper atau pilih berkas <span class="tabular-nums text-[#2B2A27]">.pdf</span> langsung dari perangkat lokal saat presentasi.</div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <button id="btn-open-pdf-url" class="px-3.5 py-2 rounded-xl bg-[#5A7FA0] hover:bg-[#486B8A] text-white text-xs font-semibold transition cursor-pointer">
+              Buka Tautan PDF
+            </button>
+            <label class="px-3.5 py-2 rounded-xl bg-white hover:bg-[#F6F4EF] border border-[#E6E1D6] text-[#2B2A27] text-xs font-semibold transition cursor-pointer">
+              <span>Pilih File PDF</span>
+              <input id="input-pdf-local" type="file" accept="application/pdf" class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <!-- Embedded PDF Viewer -->
+        <div id="pdf-embed-box" class="hidden rounded-xl border border-[#E6E1D6] overflow-hidden bg-[#F6F4EF]">
+          <div class="px-3.5 py-1.5 bg-[#2B2A27] text-white text-xs tabular-nums flex items-center justify-between">
+            <span id="pdf-filename">paper_penelitian.pdf</span>
+            <button id="btn-hide-pdf" class="text-slate-300 hover:text-white text-xs cursor-pointer">Tutup Pratinjau</button>
+          </div>
+          <iframe id="pdf-iframe" title="Pratinjau Dokumen PDF" class="w-full h-[380px] border-0"></iframe>
+        </div>
+
+        <!-- Abstract & Validation Summary -->
+        <div class="rounded-xl border border-[#E6E1D6] bg-white p-3.5 space-y-2">
+          <h4 class="font-bold text-[#2B2A27] text-xs uppercase tracking-wider">Metode dan Validasi</h4>
+          <p class="text-xs text-[#6B675E]">
+            Geometri batang penangkal petir berhingga di atas bidang tanah tidak memiliki solusi tertutup dalam satu sistem koordinat ortogonal tunggal. Aplikasi ini menyelesaikan persamaan Laplace simetri aksial orde-2 dengan koreksi batas lengkung <strong>Shortley-Weller</strong> untuk memperoleh potensial listrik <span class="tabular-nums text-[#2B2A27]">V(r, z)</span>, kuat medan listrik <span class="tabular-nums text-[#2B2A27]">E = -&nabla;V</span>, serta rapat fluks magnet azimutal <span class="tabular-nums text-[#2B2A27]">B&phi;(r, z)</span> melalui hukum Biot-Savart / Ampere.
+          </p>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+            <div class="bg-[#F6F4EF] border border-[#E6E1D6] rounded-lg p-2.5">
+              <div class="text-[11px] font-semibold text-[#2B2A27] mb-1">Validasi dengan Setengah Bola</div>
+              <p class="text-[11px] text-[#6B675E]">
+                Tonjolan setengah bola di atas bidang tanah memiliki faktor penguatan teoretis <span class="tabular-nums font-semibold text-[#5A7FA0]">&beta;_eksak = 3.00</span> (metode bayangan), menjadi tolok ukur validasi numerik sebelum mengevaluasi geometri batang berhingga.
+              </p>
+            </div>
+            <div class="bg-[#F6F4EF] border border-[#E6E1D6] rounded-lg p-2.5">
+              <div class="text-[11px] font-semibold text-[#2B2A27] mb-1">Ujung Runcing atau Tumpul (Moore dkk.)</div>
+              <p class="text-[11px] text-[#6B675E]">
+                Ujung sangat runcing memaksimalkan medan tepat di permukaan (<span class="tabular-nums text-[#2B2A27]">s = 0</span>), namun meluruh tajam terhadap jarak. Ujung agak tumpul mempertahankan medan lebih tinggi beberapa sentimeter di atas ujung untuk inisiasi <em>upward streamer</em>.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Non-blocking Toast Notification -->
+  <div id="toast" class="fixed bottom-4 right-4 z-50 pointer-events-none opacity-0 transition-opacity duration-200 bg-[#2B2A27] text-white text-xs font-medium px-3.5 py-2 rounded-xl shadow-sm">
+    Notifikasi
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // Tautan PDF paper penelitian daring (ganti URL di bawah jika menggunakan Google Drive / Zenodo / GitHub)
+      const PAPER_PDF_URL = '';
+
+      let toastTimer = null;
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.remove('opacity-0');
+        el.classList.add('opacity-100');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.classList.remove('opacity-100');
+          el.classList.add('opacity-0');
+        }, 2800);
+      }
+
+      // ======================================================================
+      // 1. WEB AUDIO API PROCEDURAL AMBIENT ENGINE (MUSIC + RAIN + THUNDER)
+      //    100% self-contained browser synthesis — zero external audio URLs.
+      // ======================================================================
+      const ambientAudio = (function () {
+        let ctx = null;
+        let masterGain = null;
+        let musicGain = null;
+        let rainGain = null;
+        let delayNode = null;
+        let delayFeedback = null;
+        let enabled = true;
+        let isRunning = false;
+        let noteTimer = null;
+        let stepIndex = 0;
+
+        // Calm Japanese D-Major Pentatonic & Sus2 meditative progression (Hz)
+        // Notes: D4, E4, F#4, A4, B4, D5, E5, F#5, A5
+        const melodyScale = [293.66, 329.63, 369.99, 440.00, 493.88, 587.33, 659.25, 739.99, 880.00];
+        const bassPads = [
+          [146.83, 220.00], // D3 + A3
+          [123.47, 185.00], // B2 + F#3
+          [98.00, 146.83],  // G2 + D3
+          [110.00, 164.81], // A2 + E3
+        ];
+        const pattern = [5, 3, 4, 2, 6, 4, 3, 1, 5, 7, 4, 3, 2, 3, 4, 1];
+
+        function initContext() {
+          if (ctx) return true;
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return false;
+
+          ctx = new AudioCtx();
+
+          masterGain = ctx.createGain();
+          masterGain.gain.setValueAtTime(0.0001, ctx.currentTime);
+          masterGain.connect(ctx.destination);
+
+          // Warm stereo-feel feedback delay for Japanese felt-piano / celesta ambiance
+          delayNode = ctx.createDelay(1.0);
+          delayNode.delayTime.value = 0.42;
+          delayFeedback = ctx.createGain();
+          delayFeedback.gain.value = 0.34;
+          const delayFilter = ctx.createBiquadFilter();
+          delayFilter.type = 'lowpass';
+          delayFilter.frequency.value = 1350;
+
+          delayNode.connect(delayFilter);
+          delayFilter.connect(delayFeedback);
+          delayFeedback.connect(delayNode);
+          delayFilter.connect(masterGain);
+
+          musicGain = ctx.createGain();
+          musicGain.gain.setValueAtTime(0.26, ctx.currentTime);
+          musicGain.connect(masterGain);
+          musicGain.connect(delayNode);
+
+          // Continuous Pink Noise Generator for Natural Rain
+          rainGain = ctx.createGain();
+          rainGain.gain.setValueAtTime(0.0001, ctx.currentTime);
+          rainGain.connect(masterGain);
+
+          const bufferSize = ctx.sampleRate * 3;
+          const pinkBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+          const data = pinkBuffer.getChannelData(0);
+          let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+          for (let i = 0; i < bufferSize; i++) {
+            const white = Math.random() * 2 - 1;
+            b0 = 0.99886 * b0 + white * 0.0555179;
+            b1 = 0.99332 * b1 + white * 0.0750759;
+            b2 = 0.96900 * b2 + white * 0.1538520;
+            b3 = 0.86650 * b3 + white * 0.3104856;
+            b4 = 0.55000 * b4 + white * 0.5329522;
+            b5 = -0.7616 * b5 - white * 0.0168980;
+            data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.04;
+            b6 = white * 0.115926;
+          }
+
+          const rainSource = ctx.createBufferSource();
+          rainSource.buffer = pinkBuffer;
+          rainSource.loop = true;
+
+          const rainFilter = ctx.createBiquadFilter();
+          rainFilter.type = 'bandpass';
+          rainFilter.frequency.value = 920;
+          rainFilter.Q.value = 0.55;
+
+          const rainLowpass = ctx.createBiquadFilter();
+          rainLowpass.type = 'lowpass';
+          rainLowpass.frequency.value = 2400;
+
+          rainSource.connect(rainFilter);
+          rainFilter.connect(rainLowpass);
+          rainLowpass.connect(rainGain);
+          rainSource.start(0);
+
+          return true;
+        }
+
+        function playGentleNote(freq, durationSec, volume) {
+          if (!ctx || !enabled || ctx.state !== 'running') return;
+          const now = ctx.currentTime;
+
+          const oscMain = ctx.createOscillator();
+          const oscHarm = ctx.createOscillator();
+          const noteFilter = ctx.createBiquadFilter();
+          const env = ctx.createGain();
+
+          oscMain.type = 'sine';
+          oscMain.frequency.setValueAtTime(freq, now);
+
+          oscHarm.type = 'triangle';
+          oscHarm.frequency.setValueAtTime(freq * 2.0, now);
+
+          const harmGain = ctx.createGain();
+          harmGain.gain.setValueAtTime(0.12, now);
+
+          noteFilter.type = 'lowpass';
+          noteFilter.frequency.setValueAtTime(1450, now);
+
+          env.gain.setValueAtTime(0.0001, now);
+          env.gain.linearRampToValueAtTime(volume, now + 0.09);
+          env.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
+
+          oscMain.connect(noteFilter);
+          oscHarm.connect(harmGain);
+          harmGain.connect(noteFilter);
+          noteFilter.connect(env);
+          env.connect(musicGain);
+
+          oscMain.start(now);
+          oscHarm.start(now);
+          oscMain.stop(now + durationSec + 0.05);
+          oscHarm.stop(now + durationSec + 0.05);
+        }
+
+        function startSequencer() {
+          if (noteTimer) return;
+          noteTimer = setInterval(() => {
+            if (!ctx || !enabled || ctx.state !== 'running' || activeView !== 'hero' || heroPaused) return;
+
+            const freq = melodyScale[pattern[stepIndex % pattern.length]];
+            playGentleNote(freq, 2.8, 0.14);
+
+            // Soft warm pad chord every 4 steps
+            if (stepIndex % 4 === 0) {
+              const chord = bassPads[Math.floor(stepIndex / 4) % bassPads.length];
+              playGentleNote(chord[0], 4.6, 0.09);
+              playGentleNote(chord[1], 4.6, 0.07);
+            }
+            stepIndex++;
+          }, 1150);
+        }
+
+        function unlockAndStart() {
+          if (!enabled) return;
+          if (!initContext()) return;
+          if (ctx.state === 'suspended') {
+            ctx.resume().catch(() => {});
+          }
+          if (ctx.state === 'running' && activeView === 'hero' && !heroPaused) {
+            masterGain.gain.setTargetAtTime(0.85, ctx.currentTime, 0.35);
+            isRunning = true;
+            startSequencer();
+          }
+        }
+
+        function setEnabled(val) {
+          enabled = val;
+          updateAudioButtonUI();
+          if (enabled) {
+            unlockAndStart();
+          } else if (ctx && masterGain) {
+            masterGain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.18);
+          }
+        }
+
+        function syncWithHeroState(isHeroActive, isPaused, rainIntensity) {
+          if (!ctx || !masterGain || !rainGain) return;
+          if (!enabled || !isHeroActive || isPaused) {
+            masterGain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.25);
+            return;
+          }
+          if (ctx.state === 'running') {
+            masterGain.gain.setTargetAtTime(0.85, ctx.currentTime, 0.35);
+            // Modulate rain volume smoothly with visual rain intensity
+            const targetRain = 0.015 + rainIntensity * 0.42;
+            rainGain.gain.setTargetAtTime(targetRain, ctx.currentTime, 0.22);
+          }
+        }
+
+        function triggerThunder() {
+          if (!enabled || !ctx || ctx.state !== 'running' || activeView !== 'hero' || heroPaused) return;
+          const now = ctx.currentTime;
+
+          // 1. Sharp initial high-voltage discharge crack
+          const crackLen = Math.floor(ctx.sampleRate * 0.25);
+          const crackBuf = ctx.createBuffer(1, crackLen, ctx.sampleRate);
+          const cData = crackBuf.getChannelData(0);
+          for (let i = 0; i < crackLen; i++) {
+            const env = Math.exp(-i / (ctx.sampleRate * 0.032));
+            cData[i] = (Math.random() * 2 - 1) * env;
+          }
+          const crackSrc = ctx.createBufferSource();
+          crackSrc.buffer = crackBuf;
+
+          const crackFilter = ctx.createBiquadFilter();
+          crackFilter.type = 'bandpass';
+          crackFilter.frequency.setValueAtTime(1400, now);
+          crackFilter.Q.value = 0.8;
+
+          const crackGain = ctx.createGain();
+          crackGain.gain.setValueAtTime(0.45, now);
+          crackGain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+
+          crackSrc.connect(crackFilter);
+          crackFilter.connect(crackGain);
+          crackGain.connect(masterGain);
+          crackSrc.start(now);
+
+          // 2. Deep rolling thunder & Menoreh hills echo waves
+          const echoes = [
+            { delay: 0.04, dur: 2.6, cutoff: 210, vol: 0.72 },
+            { delay: 0.42, dur: 2.9, cutoff: 155, vol: 0.46 },
+            { delay: 0.95, dur: 3.2, cutoff: 115, vol: 0.28 },
+          ];
+
+          echoes.forEach((ec) => {
+            const len = Math.floor(ctx.sampleRate * ec.dur);
+            const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+            const bData = buf.getChannelData(0);
+            let lastOut = 0;
+            for (let i = 0; i < len; i++) {
+              const white = Math.random() * 2 - 1;
+              lastOut = (lastOut + 0.03 * white) / 1.03;
+              bData[i] = lastOut * 3.2;
+            }
+
+            const src = ctx.createBufferSource();
+            src.buffer = buf;
+
+            const lp = ctx.createBiquadFilter();
+            lp.type = 'lowpass';
+            lp.frequency.setValueAtTime(ec.cutoff, now + ec.delay);
+            lp.frequency.exponentialRampToValueAtTime(52, now + ec.delay + ec.dur);
+
+            const g = ctx.createGain();
+            g.gain.setValueAtTime(0.0001, now + ec.delay);
+            g.gain.linearRampToValueAtTime(ec.vol, now + ec.delay + 0.09);
+            g.gain.exponentialRampToValueAtTime(0.0008, now + ec.delay + ec.dur);
+
+            src.connect(lp);
+            lp.connect(g);
+            g.connect(masterGain);
+            src.start(now + ec.delay);
+          });
+        }
+
+        return {
+          unlockAndStart,
+          setEnabled,
+          isEnabled: () => enabled,
+          syncWithHeroState,
+          triggerThunder,
+        };
+      })();
+
+      function updateAudioButtonUI() {
+        const on = ambientAudio.isEnabled();
+        document.getElementById('hero-audio-text').textContent = on ? 'Suara: Aktif' : 'Suara: Hening';
+        document.getElementById('audio-icon-on').classList.toggle('hidden', !on);
+        document.getElementById('audio-icon-off').classList.toggle('hidden', on);
+      }
+
+      // Unlock Web Audio cleanly on first interaction anywhere
+      ['pointerdown', 'keydown'].forEach((evt) => {
+        document.addEventListener(evt, () => {
+          if (activeView === 'hero' && ambientAudio.isEnabled()) {
+            ambientAudio.unlockAndStart();
+          }
+        }, { once: true });
+      });
+
+      document.getElementById('btn-hero-audio').addEventListener('click', (e) => {
+        e.stopPropagation();
+        ambientAudio.setEnabled(!ambientAudio.isEnabled());
+      });
+
+      // ======================================================================
+      // 2. HERO LANDING PAGE: SERENE JAPANESE-GRADIENT BOROBUDUR ANIMATION
+      // ======================================================================
+      const heroView = document.getElementById('hero-view');
+      const simView = document.getElementById('sim-view');
+      const heroCanvas = document.getElementById('hero-canvas');
+      const hCtx = heroCanvas.getContext('2d');
+
+      const HERO_LOOP_SEC = 16.0;
+      let heroTime = 0.0;
+      let heroPaused = false;
+      let thunderTriggeredInCycle = false;
+      let lastHeroNow = performance.now();
+      let activeView = 'hero';
+
+      const rainParticles = Array.from({ length: 105 }, (_, i) => ({
+        x: ((i * 73) % 100) / 100,
+        y: ((i * 41) % 100) / 100,
+        len: 13 + (i % 9),
+        speed: 0.56 + (i % 6) * 0.06,
+      }));
+
+      function smoothstep(e0, e1, x) {
+        const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
+        return t * t * (3 - 2 * t);
+      }
+
+      function mixRGB(c1, c2, t) {
+        const u = Math.min(1, Math.max(0, t));
+        const r = Math.round(c1[0] + (c2[0] - c1[0]) * u);
+        const g = Math.round(c1[1] + (c2[1] - c1[1]) * u);
+        const b = Math.round(c1[2] + (c2[2] - c1[2]) * u);
+        return `rgb(${r}, ${g}, ${b})`;
+      }
+
+      function animateHero(now) {
+        const dt = Math.min(0.05, (now - lastHeroNow) * 0.001);
+        lastHeroNow = now;
+
+        if (activeView === 'hero') {
+          if (!heroPaused) {
+            const prevTime = heroTime;
+            heroTime = (heroTime + dt) % HERO_LOOP_SEC;
+            if (heroTime < prevTime) {
+              thunderTriggeredInCycle = false;
+            }
+          }
+
+          // Trigger synchronized thunder sound right at t = 8.0s (50% of 16s loop)
+          if (!heroPaused && heroTime >= 8.0 && !thunderTriggeredInCycle) {
+            thunderTriggeredInCycle = true;
+            ambientAudio.triggerThunder();
+          }
+
+          const rainIntensity = smoothstep(4.2, 5.5, heroTime) * (1.0 - smoothstep(10.8, 12.0, heroTime));
+          ambientAudio.syncWithHeroState(true, heroPaused, rainIntensity);
+
+          renderHeroFrame(heroTime);
+        } else {
+          ambientAudio.syncWithHeroState(false, false, 0);
+        }
+        requestAnimationFrame(animateHero);
+      }
+
+      function renderHeroFrame(t) {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = Math.max(320, Math.floor(window.innerWidth * dpr));
+        const h = Math.max(320, Math.floor(window.innerHeight * dpr));
+        if (heroCanvas.width !== w || heroCanvas.height !== h) {
+          heroCanvas.width = w;
+          heroCanvas.height = h;
+        }
+
+        // Phase 1 (0..26%): Clear morning sky
+        // Phase 2 (26..48%): Soft grey-blue storm clouds, diagonal rain & E0 lines
+        // Phase 3 (48..68%): Lightning strike at t=8.0s + camera zoom-in to lightning rod tip
+        // Phase 4 (68..90%): Orbiting parameter icons (R_tip, H, E0, I0) & '?' prompt -> zoom-out
+        const stormIn = smoothstep(3.0, 5.4, t);
+        const stormOut = smoothstep(14.3, 16.0, t);
+        const stormW = stormIn * (1.0 - stormOut);
+
+        const zoomIn = smoothstep(8.3, 11.1, t);
+        const zoomOut = smoothstep(14.3, 16.0, t);
+        const zoom = 1.0 + 4.9 * zoomIn * (1.0 - zoomOut);
+
+        const borobudurX = w < 768 ? w * 0.54 : w * 0.70;
+        const groundY = h * 0.86;
+        const sc = Math.min(w, h) * 0.00118;
+
+        const stupaSpireTopY = groundY - 216 * sc;
+        const rodTipY = stupaSpireTopY - 42 * sc;
+
+        const focusScreenX = w < 768 ? w * 0.52 : w * 0.69;
+        const focusScreenY = h * 0.53;
+
+        hCtx.save();
+
+        // Soft Japanese-gradient sky backdrop
+        const skyTop = mixRGB([212, 233, 252], [92, 110, 136], stormW);
+        const skyMid = mixRGB([238, 246, 254], [146, 163, 184], stormW);
+        const skyBot = mixRGB([253, 249, 242], [203, 213, 225], stormW);
+        const skyGrad = hCtx.createLinearGradient(0, 0, 0, h);
+        skyGrad.addColorStop(0.0, skyTop);
+        skyGrad.addColorStop(0.56, skyMid);
+        skyGrad.addColorStop(1.0, skyBot);
+        hCtx.fillStyle = skyGrad;
+        hCtx.fillRect(0, 0, w, h);
+
+        // Morning warm glow
+        if (stormW < 0.96) {
+          const sunAlpha = (1.0 - stormW) * 0.65;
+          const sunX = w * 0.81;
+          const sunY = h * 0.22;
+          const sunRad = 165 * dpr;
+          const sg = hCtx.createRadialGradient(sunX, sunY, 4 * dpr, sunX, sunY, sunRad);
+          sg.addColorStop(0, `rgba(255, 251, 235, ${sunAlpha})`);
+          sg.addColorStop(0.45, `rgba(254, 243, 199, ${sunAlpha * 0.42})`);
+          sg.addColorStop(1, 'rgba(255, 251, 235, 0)');
+          hCtx.fillStyle = sg;
+          hCtx.beginPath();
+          hCtx.arc(sunX, sunY, sunRad, 0, Math.PI * 2);
+          hCtx.fill();
+        }
+
+        // Camera zoom transform centered on lightning rod tip
+        hCtx.translate(focusScreenX, focusScreenY);
+        hCtx.scale(zoom, zoom);
+        hCtx.translate(-borobudurX, -rodTipY);
+
+        // Menoreh Hills layered ridges
+        const ridgeFar = mixRGB([176, 199, 224], [116, 132, 156], stormW);
+        const ridgeNear = mixRGB([145, 173, 204], [90, 106, 130], stormW);
+
+        hCtx.fillStyle = ridgeFar;
+        hCtx.beginPath();
+        hCtx.moveTo(-w, groundY);
+        for (let x = -w; x <= w * 2; x += 65 * dpr) {
+          const yOff = Math.sin(x * 0.0016) * 42 * dpr + Math.cos(x * 0.0038) * 18 * dpr;
+          hCtx.lineTo(x, groundY - 76 * dpr - yOff);
+        }
+        hCtx.lineTo(w * 2, groundY + h);
+        hCtx.lineTo(-w, groundY + h);
+        hCtx.closePath();
+        hCtx.fill();
+
+        hCtx.fillStyle = ridgeNear;
+        hCtx.beginPath();
+        hCtx.moveTo(-w, groundY);
+        for (let x = -w; x <= w * 2; x += 55 * dpr) {
+          const yOff = Math.cos(x * 0.0023 + 0.9) * 30 * dpr + Math.sin(x * 0.0055) * 12 * dpr;
+          hCtx.lineTo(x, groundY - 44 * dpr - yOff);
+        }
+        hCtx.lineTo(w * 2, groundY + h);
+        hCtx.lineTo(-w, groundY + h);
+        hCtx.closePath();
+        hCtx.fill();
+
+        // Soft valley mist
+        const mistShift = Math.sin(t * 0.42) * 24 * dpr;
+        const mistGrad = hCtx.createLinearGradient(0, groundY - 58 * dpr, 0, groundY + 14 * dpr);
+        mistGrad.addColorStop(0, 'rgba(246, 244, 239, 0)');
+        mistGrad.addColorStop(0.55, `rgba(246, 244, 239, ${0.46 * (1 - 0.35 * stormW)})`);
+        mistGrad.addColorStop(1, 'rgba(246, 244, 239, 0.84)');
+        hCtx.fillStyle = mistGrad;
+        hCtx.fillRect(-w + mistShift, groundY - 58 * dpr, w * 3, 76 * dpr);
+
+        // Detailed Multi-Tiered Candi Borobudur Silhouette
+        drawArchitecturalBorobudur(hCtx, borobudurX, groundY, sc, stormW);
+
+        // Metallic Lightning Rod crowning the Main Stupa
+        drawMainStupaLightningRod(hCtx, borobudurX, stupaSpireTopY, rodTipY, sc, zoom);
+
+        // Storm clouds & subtle polarized E0 lines (Phase 2)
+        if (stormW > 0.02) {
+          const cloudY = rodTipY - 215 * sc;
+          drawCalmStormClouds(hCtx, borobudurX, cloudY, sc, stormW, t);
+
+          const eLineAlpha = smoothstep(4.5, 6.0, t) * (1.0 - smoothstep(9.0, 10.2, t)) * 0.36;
+          if (eLineAlpha > 0.01) {
+            hCtx.save();
+            hCtx.strokeStyle = `rgba(90, 127, 160, ${eLineAlpha})`;
+            hCtx.lineWidth = (1.25 * dpr) / Math.sqrt(zoom);
+            hCtx.setLineDash([5 * dpr, 5 * dpr]);
+            for (let k = -4; k <= 4; k++) {
+              const fx = borobudurX + k * 44 * sc;
+              hCtx.beginPath();
+              hCtx.moveTo(fx, cloudY + 34 * sc);
+              hCtx.lineTo(fx, groundY - 18 * sc);
+              hCtx.stroke();
+            }
+            hCtx.restore();
+          }
+        }
+
+        // Fine diagonal rain streaks (Phase 2)
+        const rainAlpha = smoothstep(4.2, 5.5, t) * (1.0 - smoothstep(10.8, 12.0, t)) * 0.44;
+        if (rainAlpha > 0.01) {
+          hCtx.save();
+          hCtx.strokeStyle = `rgba(226, 232, 240, ${rainAlpha})`;
+          hCtx.lineWidth = (1.15 * dpr) / Math.sqrt(zoom);
+          const spanW = w * 1.35;
+          const spanH = h * 1.15;
+          for (const drop of rainParticles) {
+            const rx = (borobudurX - spanW * 0.5) + (((drop.x + t * 0.14 * drop.speed) % 1) * spanW);
+            const ry = (rodTipY - spanH * 0.62) + (((drop.y + t * 0.66 * drop.speed) % 1) * spanH);
+            hCtx.beginPath();
+            hCtx.moveTo(rx, ry);
+            hCtx.lineTo(rx - 5 * dpr, ry + drop.len * dpr);
+            hCtx.stroke();
+          }
+          hCtx.restore();
+        }
+
+        // Luminous lightning strike onto lightning rod tip (Phase 3, t = 8.0s)
+        if (t >= 8.0 && t <= 10.2) {
+          const strikeIn = smoothstep(8.0, 8.20, t);
+          const strikeOut = 1.0 - smoothstep(8.42, 10.2, t);
+          const boltAlpha = strikeIn * strikeOut;
+          if (boltAlpha > 0.01) {
+            drawHeroLightning(
+              hCtx,
+              borobudurX - 36 * sc,
+              rodTipY - 220 * sc,
+              borobudurX,
+              rodTipY,
+              sc,
+              boltAlpha
+            );
+          }
+        }
+
+        hCtx.restore();
+
+        // Phase 4: Minimalist vector icons (R_tip, H, E0, I0) & '?' prompt around zoomed tip
+        const symAlpha = smoothstep(11.1, 11.9, t) * (1.0 - smoothstep(14.1, 14.8, t));
+        if (symAlpha > 0.01) {
+          drawMinimalistTipIcons(hCtx, focusScreenX, focusScreenY, dpr, t, symAlpha);
+        }
+      }
+
+      function drawArchitecturalBorobudur(ctx, cx, groundY, s, stormW) {
+        const stoneBase = mixRGB([51, 65, 85], [30, 41, 59], stormW);
+        const stoneBody = mixRGB([71, 85, 105], [45, 58, 78], stormW);
+        const stoneTrim = mixRGB([100, 116, 139], [64, 78, 100], stormW);
+        const stoneHighlight = mixRGB([148, 163, 184], [94, 110, 134], stormW);
+
+        ctx.save();
+        // Kamadhatu base plinth
+        ctx.fillStyle = stoneBase;
+        ctx.fillRect(cx - 640 * s, groundY, 1280 * s, 260 * s);
+
+        // 5 Rupadhatu stepped square galleries with rows of miniature ratna stupas
+        const squareTerraces = [
+          { w: 500, h: 24, y: 0 },
+          { w: 430, h: 22, y: 24 },
+          { w: 365, h: 20, y: 46 },
+          { w: 305, h: 19, y: 66 },
+          { w: 250, h: 18, y: 85 },
+        ];
+
+        squareTerraces.forEach((tier, idx) => {
+          const tw = tier.w * s;
+          const th = tier.h * s;
+          const ty = groundY - (tier.y + tier.h) * s;
+
+          ctx.fillStyle = idx % 2 === 0 ? stoneBase : stoneBody;
+          ctx.fillRect(cx - tw * 0.5, ty, tw, th);
+
+          ctx.fillStyle = stoneTrim;
+          ctx.fillRect(cx - (tw * 0.5 + 3 * s), ty, tw + 6 * s, 3.2 * s);
+          ctx.fillStyle = stoneHighlight;
+          ctx.fillRect(cx - (tw * 0.5 + 2 * s), ty + th - 2.5 * s, tw + 4 * s, 2.5 * s);
+
+          const countPerSide = 6 - Math.floor(idx * 0.6);
+          for (let k = 1; k <= countPerSide; k++) {
+            const frac = 0.22 + (k / (countPerSide + 1)) * 0.74;
+            for (const dir of [-1, 1]) {
+              const rx = cx + dir * frac * (tw * 0.5);
+              drawRatnaPinnacle(ctx, rx, ty, 3.6 * s, 8.5 * s, stoneBody, stoneHighlight);
+            }
+          }
+        });
+
+        // Central Kala-Makara arched stairways
+        squareTerraces.forEach((tier, idx) => {
+          const gateW = (34 - idx * 2.5) * s;
+          const gateH = (tier.h + 11) * s;
+          const gy = groundY - tier.y * s;
+
+          ctx.fillStyle = stoneBody;
+          ctx.fillRect(cx - gateW * 0.5, gy - gateH, gateW, gateH);
+
+          ctx.fillStyle = stoneTrim;
+          ctx.beginPath();
+          ctx.moveTo(cx - gateW * 0.62, gy - gateH);
+          ctx.lineTo(cx, gy - gateH - 9 * s);
+          ctx.lineTo(cx + gateW * 0.62, gy - gateH);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.fillStyle = stoneBase;
+          ctx.fillRect(cx - gateW * 0.24, gy - gateH * 0.72, gateW * 0.48, gateH * 0.72);
+        });
+
+        // 3 Circular Arupadhatu terraces
+        const arupaBaseY = groundY - 103 * s;
+        const circularTiers = [
+          { w: 205, h: 11, y: 0 },
+          { w: 165, h: 10, y: 11 },
+          { w: 126, h: 9,  y: 21 },
+        ];
+        circularTiers.forEach((ct, idx) => {
+          const cw = ct.w * s;
+          const ch = ct.h * s;
+          const cy = arupaBaseY - (ct.y + ct.h) * s;
+          ctx.fillStyle = idx % 2 === 0 ? stoneTrim : stoneBody;
+          roundTopRect(ctx, cx - cw * 0.5, cy, cw, ch, 4 * s);
+          ctx.fill();
+        });
+
+        // Perforated diamond-lattice stupas (stupa terawang) on Arupadhatu terraces
+        const lowerArupaTopY = arupaBaseY - 11 * s;
+        const midArupaTopY = arupaBaseY - 21 * s;
+        const topArupaTopY = arupaBaseY - 30 * s;
+
+        for (const dx of [-86, -54, 54, 86]) {
+          drawPerforatedStupa(ctx, cx + dx * s, lowerArupaTopY, 13.5 * s, 23 * s, stoneBase, stoneHighlight);
+        }
+        for (const dx of [-66, -38, 38, 66]) {
+          drawPerforatedStupa(ctx, cx + dx * s, midArupaTopY, 13 * s, 22 * s, stoneBase, stoneHighlight);
+        }
+        for (const dx of [-46, 46]) {
+          drawPerforatedStupa(ctx, cx + dx * s, topArupaTopY, 12.5 * s, 21 * s, stoneBase, stoneHighlight);
+        }
+
+        // Central Main Stupa
+        drawMainBorobudurStupa(ctx, cx, topArupaTopY, 44 * s, 83 * s, stoneBase, stoneBody, stoneHighlight);
+        ctx.restore();
+      }
+
+      function roundTopRect(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x, y + h);
+        ctx.lineTo(x, y + r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.lineTo(x + w - r, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+        ctx.lineTo(x + w, y + h);
+        ctx.closePath();
+      }
+
+      function drawRatnaPinnacle(ctx, x, baseY, r, h, fillCol, rimCol) {
+        ctx.fillStyle = fillCol;
+        ctx.beginPath();
+        ctx.moveTo(x - r, baseY);
+        ctx.lineTo(x - r * 0.75, baseY - h * 0.45);
+        ctx.lineTo(x, baseY - h);
+        ctx.lineTo(x + r * 0.75, baseY - h * 0.45);
+        ctx.lineTo(x + r, baseY);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = rimCol;
+        ctx.lineWidth = Math.max(0.6, r * 0.12);
+        ctx.stroke();
+      }
+
+      function drawPerforatedStupa(ctx, x, baseY, r, h, bodyCol, cutoutCol) {
+        ctx.save();
+        ctx.fillStyle = bodyCol;
+        ctx.fillRect(x - r * 1.08, baseY - h * 0.14, r * 2.16, h * 0.14);
+
+        ctx.beginPath();
+        ctx.moveTo(x - r, baseY - h * 0.14);
+        ctx.bezierCurveTo(x - r * 1.02, baseY - h * 0.56, x - r * 0.42, baseY - h * 0.68, x - r * 0.24, baseY - h * 0.74);
+        ctx.lineTo(x + r * 0.24, baseY - h * 0.74);
+        ctx.bezierCurveTo(x + r * 0.42, baseY - h * 0.68, x + r * 1.02, baseY - h * 0.56, x + r, baseY - h * 0.14);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillRect(x - r * 0.28, baseY - h * 0.82, r * 0.56, h * 0.08);
+        ctx.beginPath();
+        ctx.moveTo(x - r * 0.14, baseY - h * 0.82);
+        ctx.lineTo(x, baseY - h);
+        ctx.lineTo(x + r * 0.14, baseY - h * 0.82);
+        ctx.closePath();
+        ctx.fill();
+
+        // Diamond-lattice perforations
+        ctx.fillStyle = cutoutCol;
+        for (const rowY of [0.30, 0.48]) {
+          for (const colX of [-0.45, 0.0, 0.45]) {
+            const dx = x + colX * r;
+            const dy = baseY - rowY * h;
+            const dw = r * 0.16;
+            const dh = h * 0.065;
+            ctx.beginPath();
+            ctx.moveTo(dx, dy - dh);
+            ctx.lineTo(dx + dw, dy);
+            ctx.lineTo(dx, dy + dh);
+            ctx.lineTo(dx - dw, dy);
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+      }
+
+      function drawMainBorobudurStupa(ctx, x, baseY, r, h, darkCol, midCol, lightCol) {
+        ctx.save();
+        ctx.fillStyle = midCol;
+        ctx.fillRect(x - r * 1.12, baseY - h * 0.10, r * 2.24, h * 0.10);
+        ctx.fillStyle = darkCol;
+        ctx.fillRect(x - r * 1.02, baseY - h * 0.17, r * 2.04, h * 0.07);
+
+        ctx.fillStyle = darkCol;
+        ctx.beginPath();
+        ctx.moveTo(x - r, baseY - h * 0.17);
+        ctx.bezierCurveTo(x - r * 1.04, baseY - h * 0.56, x - r * 0.48, baseY - h * 0.68, x - r * 0.28, baseY - h * 0.72);
+        ctx.lineTo(x + r * 0.28, baseY - h * 0.72);
+        ctx.bezierCurveTo(x + r * 0.48, baseY - h * 0.68, x + r * 1.04, baseY - h * 0.56, x + r, baseY - h * 0.17);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = lightCol;
+        ctx.lineWidth = Math.max(1.0, r * 0.03);
+        ctx.stroke();
+
+        ctx.fillStyle = midCol;
+        ctx.fillRect(x - r * 0.34, baseY - h * 0.81, r * 0.68, h * 0.09);
+        ctx.fillStyle = lightCol;
+        ctx.fillRect(x - r * 0.38, baseY - h * 0.82, r * 0.76, h * 0.02);
+
+        ctx.fillStyle = darkCol;
+        ctx.beginPath();
+        ctx.moveTo(x - r * 0.18, baseY - h * 0.82);
+        ctx.lineTo(x - r * 0.07, baseY - h);
+        ctx.lineTo(x + r * 0.07, baseY - h);
+        ctx.lineTo(x + r * 0.18, baseY - h * 0.82);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawMainStupaLightningRod(ctx, cx, baseY, tipY, s, zoom) {
+        const len = baseY - tipY;
+        const halfW = 1.8 * s;
+        const taperY = tipY + len * 0.32;
+
+        ctx.save();
+        const grad = ctx.createLinearGradient(cx - halfW, 0, cx + halfW, 0);
+        grad.addColorStop(0.0, '#6B675E');
+        grad.addColorStop(0.38, '#F6F4EF');
+        grad.addColorStop(0.72, '#A8A296');
+        grad.addColorStop(1.0, '#4A4740');
+
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(cx - halfW, baseY);
+        ctx.lineTo(cx - halfW, taperY);
+        ctx.quadraticCurveTo(cx - halfW * 0.3, tipY + len * 0.06, cx, tipY);
+        ctx.quadraticCurveTo(cx + halfW * 0.3, tipY + len * 0.06, cx + halfW, taperY);
+        ctx.lineTo(cx + halfW, baseY);
+        ctx.closePath();
+        ctx.fill();
+
+        if (zoom > 1.4) {
+          ctx.strokeStyle = '#2B2A27';
+          ctx.lineWidth = 1.0 / zoom;
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function drawCalmStormClouds(ctx, cx, cy, s, alpha, t) {
+        ctx.save();
+        const drift = Math.sin(t * 0.32) * 14 * s;
+        const puffs = [
+          { dx: -155, dy: 14, r: 58 },
+          { dx: -75, dy: -6, r: 74 },
+          { dx: 12, dy: -14, r: 82 },
+          { dx: 96, dy: -4, r: 68 },
+          { dx: 168, dy: 14, r: 54 },
+        ];
+        for (const p of puffs) {
+          const px = cx + p.dx * s + drift;
+          const py = cy + p.dy * s;
+          const rad = p.r * s;
+          const g = ctx.createRadialGradient(px, py - rad * 0.2, rad * 0.1, px, py, rad);
+          g.addColorStop(0, `rgba(107, 103, 94, ${0.70 * alpha})`);
+          g.addColorStop(0.65, `rgba(100, 116, 139, ${0.46 * alpha})`);
+          g.addColorStop(1, 'rgba(100, 116, 139, 0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(px, py, rad, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      function drawHeroLightning(ctx, x0, y0, x1, y1, s, alpha) {
+        ctx.save();
+        const glow = ctx.createRadialGradient(x1, y1, 2 * s, x1, y1, 72 * s);
+        glow.addColorStop(0, `rgba(254, 249, 195, ${0.85 * alpha})`);
+        glow.addColorStop(0.5, `rgba(90, 127, 160, ${0.35 * alpha})`);
+        glow.addColorStop(1, 'rgba(90, 127, 160, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(x1, y1, 72 * s, 0, Math.PI * 2);
+        ctx.fill();
+
+        const pts = [
+          [x0, y0],
+          [x0 + 16 * s, y0 + (y1 - y0) * 0.25],
+          [x0 - 8 * s, y0 + (y1 - y0) * 0.48],
+          [x0 + 20 * s, y0 + (y1 - y0) * 0.72],
+          [x1 - 3 * s, y0 + (y1 - y0) * 0.89],
+          [x1, y1],
+        ];
+
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = `rgba(90, 127, 160, ${0.55 * alpha})`;
+        ctx.lineWidth = 6.5 * s;
+        ctx.beginPath();
+        pts.forEach(([px, py], idx) => (idx === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
+        ctx.stroke();
+
+        ctx.strokeStyle = `rgba(255, 255, 255, ${0.96 * alpha})`;
+        ctx.lineWidth = 2.2 * s;
+        ctx.stroke();
+
+        // Subtle secondary branch
+        ctx.strokeStyle = `rgba(255, 255, 255, ${0.55 * alpha})`;
+        ctx.lineWidth = 1.2 * s;
+        ctx.beginPath();
+        ctx.moveTo(pts[2][0], pts[2][1]);
+        ctx.lineTo(pts[2][0] - 22 * s, pts[2][1] + 24 * s);
+        ctx.lineTo(pts[2][0] - 32 * s, pts[2][1] + 44 * s);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      // Phase 4: Minimalist geometric icons (R_tip, H, E0, I0) & '?' prompt around zoomed tip
+      function drawMinimalistTipIcons(ctx, tipX, tipY, dpr, t, alpha) {
+        ctx.save();
+        ctx.globalAlpha = alpha;
+
+        // Clean '?' research prompt above apex
+        const qY = tipY - 60 * dpr;
+        const qR = 19 * dpr;
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
+        ctx.strokeStyle = '#5A7FA0';
+        ctx.lineWidth = 1.6 * dpr;
+        ctx.beginPath();
+        ctx.arc(tipX, qY, qR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#2B2A27';
+        ctx.font = `700 ${18 * dpr}px "Inter", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('?', tipX, qY + 1 * dpr);
+
+        // Four minimalist orbiting parameter glyphs (R_tip, H, E0, I0)
+        const glyphs = [
+          { ang: -Math.PI * 0.78, dist: 86 * dpr, kind: 'Rtip', tag: 'Rtip' },
+          { ang: -Math.PI * 0.22, dist: 86 * dpr, kind: 'H',    tag: 'H' },
+          { ang: Math.PI * 0.85,  dist: 90 * dpr, kind: 'E0',   tag: 'E0' },
+          { ang: Math.PI * 0.15,  dist: 90 * dpr, kind: 'I0',   tag: 'I0' },
+        ];
+
+        glyphs.forEach((g, idx) => {
+          const bob = Math.sin(t * 2.4 + idx * 1.4) * 3 * dpr;
+          const gx = tipX + Math.cos(g.ang) * g.dist;
+          const gy = tipY + Math.sin(g.ang) * g.dist + bob;
+          const rBox = 17 * dpr;
+
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+          ctx.strokeStyle = '#E6E1D6';
+          ctx.lineWidth = 1.2 * dpr;
+          ctx.beginPath();
+          ctx.arc(gx, gy, rBox, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.strokeStyle = g.kind === 'E0' ? '#5A7FA0' : g.kind === 'I0' ? '#6C9A82' : '#2B2A27';
+          ctx.lineWidth = 1.6 * dpr;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+
+          if (g.kind === 'Rtip') {
+            ctx.arc(gx, gy + 1 * dpr, 6.5 * dpr, Math.PI * 1.15, Math.PI * 1.85);
+          } else if (g.kind === 'H') {
+            ctx.moveTo(gx, gy - 7 * dpr);
+            ctx.lineTo(gx, gy + 3 * dpr);
+            ctx.moveTo(gx - 3.5 * dpr, gy - 7 * dpr);
+            ctx.lineTo(gx + 3.5 * dpr, gy - 7 * dpr);
+            ctx.moveTo(gx - 3.5 * dpr, gy + 3 * dpr);
+            ctx.lineTo(gx + 3.5 * dpr, gy + 3 * dpr);
+          } else if (g.kind === 'E0') {
+            ctx.moveTo(gx, gy - 7 * dpr);
+            ctx.lineTo(gx, gy + 3 * dpr);
+            ctx.moveTo(gx - 3 * dpr, gy);
+            ctx.lineTo(gx, gy + 3 * dpr);
+            ctx.lineTo(gx + 3 * dpr, gy);
+          } else if (g.kind === 'I0') {
+            ctx.ellipse(gx, gy - 2 * dpr, 7 * dpr, 3.6 * dpr, 0, 0.2, Math.PI * 1.85);
+          }
+          ctx.stroke();
+
+          ctx.fillStyle = '#6B675E';
+          ctx.font = `600 ${7.5 * dpr}px "Inter", sans-serif`;
+          ctx.fillText(g.tag, gx, gy + 10.5 * dpr);
+        });
+
+        ctx.restore();
+      }
+
+      document.getElementById('btn-hero-pause').addEventListener('click', (e) => {
+        e.stopPropagation();
+        heroPaused = !heroPaused;
+        document.getElementById('hero-pause-icon').innerHTML = heroPaused ? '&#9654;' : '&#10074;&#10074;';
+        document.getElementById('hero-pause-text').textContent = heroPaused ? 'Lanjut' : 'Jeda';
+      });
+
+      // ======================================================================
+      // 3. VIEW SWITCHING & RESEARCH PAPER / PDF MODAL
+      // ======================================================================
+      function showHeroView() {
+        activeView = 'hero';
+        simView.style.opacity = '0';
+        setTimeout(() => {
+          simView.style.display = 'none';
+          heroView.style.display = 'flex';
+          requestAnimationFrame(() => {
+            heroView.style.opacity = '1';
+          });
+          lastHeroNow = performance.now();
+          if (ambientAudio.isEnabled()) {
+            ambientAudio.unlockAndStart();
+          }
+        }, 150);
+      }
+
+      function showSimView() {
+        activeView = 'sim';
+        heroView.style.opacity = '0';
+        setTimeout(() => {
+          heroView.style.display = 'none';
+          simView.style.display = 'flex';
+          requestAnimationFrame(() => {
+            simView.style.opacity = '1';
+          });
+          lastSimNow = performance.now();
+          updateSimulation();
+        }, 150);
+      }
+
+      document.getElementById('btn-start-sim').addEventListener('click', showSimView);
+      document.getElementById('header-start-sim').addEventListener('click', showSimView);
+      document.getElementById('hero-nav-sim').addEventListener('click', showSimView);
+      document.getElementById('sim-btn-beranda').addEventListener('click', showHeroView);
+
+      const infoModal = document.getElementById('info-modal');
+      function openInfoModal() { infoModal.classList.remove('hidden'); }
+      function closeInfoModal() { infoModal.classList.add('hidden'); }
+
+      document.getElementById('hero-nav-info').addEventListener('click', openInfoModal);
+      document.getElementById('btn-hero-info').addEventListener('click', openInfoModal);
+      document.getElementById('btn-sim-info').addEventListener('click', openInfoModal);
+      document.getElementById('btn-close-modal').addEventListener('click', closeInfoModal);
+      infoModal.addEventListener('click', (e) => {
+        if (e.target === infoModal) closeInfoModal();
+      });
+
+      document.getElementById('btn-open-pdf-url').addEventListener('click', () => {
+        if (PAPER_PDF_URL && PAPER_PDF_URL.trim() !== '') {
+          window.open(PAPER_PDF_URL, '_blank', 'noopener,noreferrer');
+        } else {
+          showToast('Tautan PDF belum diatur. Gunakan tombol "Pilih File PDF" untuk memuat file lokal.');
+        }
+      });
+
+      let localPdfUrl = null;
+      document.getElementById('input-pdf-local').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        if (localPdfUrl) URL.revokeObjectURL(localPdfUrl);
+        localPdfUrl = URL.createObjectURL(file);
+        document.getElementById('pdf-filename').textContent = file.name;
+        document.getElementById('pdf-iframe').src = localPdfUrl;
+        document.getElementById('pdf-embed-box').classList.remove('hidden');
+        showToast(`Dokumen "${file.name}" berhasil dimuat.`);
+      });
+
+      document.getElementById('btn-hide-pdf').addEventListener('click', () => {
+        document.getElementById('pdf-embed-box').classList.add('hidden');
+        document.getElementById('pdf-iframe').src = '';
+      });
+
+      // ======================================================================
+      // 4. 2ND-ORDER AXISYMMETRIC SHORTLEY-WELLER LAPLACE SOR & BIOT-SAVART SOLVER
+      // ======================================================================
+      const Nr = 68;
+      const Nz = 92;
+      const totalNodes = Nr * Nz;
+
+      const rGrid = new Float64Array(Nr);
+      const zGrid = new Float64Array(Nz);
+      const V = new Float64Array(totalNodes);
+      const Er = new Float64Array(totalNodes);
+      const Ez = new Float64Array(totalNodes);
+      const Emag = new Float64Array(totalNodes);
+      const Bphi = new Float64Array(totalNodes);
+      const insideMask = new Uint8Array(totalNodes);
+      const dirichMask = new Uint8Array(totalNodes);
+
+      const cR = new Float64Array(totalNodes);
+      const cL = new Float64Array(totalNodes);
+      const cU = new Float64Array(totalNodes);
+      const cD = new Float64Array(totalNodes);
+      const invC0 = new Float64Array(totalNodes);
+      const distL = new Float64Array(totalNodes);
+      const distR = new Float64Array(totalNodes);
+      const distD = new Float64Array(totalNodes);
+      const distU = new Float64Array(totalNodes);
+
+      const simState = {
+        shape: 'tapered', // 'tapered' | 'conical' | 'flat' | 'hemisphere'
+        H: 2.00,          // m (0.50 - 5.00)
+        Rb_cm: 5.0,       // cm (1.5 - 15.0)
+        Rtip_cm: 1.5,     // cm (0.2 - 15.0)
+        E0_kVm: 50,       // kV/m (10 - 150)
+        I0_kA: 30,        // kA (5 - 100)
+        showE: true,
+        showB: true,
+        showV: true,
+        showBD: true,
+        viewMode: '360',  // '360' | '2d'
+        vecAnimPaused: false,
+        camYaw: 0.62,
+        camPitch: 0.36,
+        camZoom: 1.0,
+      };
+
+      const simMetrics = {
+        betaTip: 1.0,
+        Emax_MVm: 0.0,
+        breakdownAny: false,
+        sAxis_m: [],
+        EzAxis_norm: [],
+      };
+
+      let selectedVector = {
+        key: 'E_s0_h3_a0',
+        type: 'E',
+        r: 0.18,
+        z: 2.00,
+        V_kV: 0,
+        E_kVm: 0,
+        B_mT: 0,
+      };
+      let hoveredVector = null;
+      let vectorHitboxes = [];
+      let pinnedCurves = [];
+
+      const vectorMorphMap = new Map();
+      let fluxPhase = 0.0;
+      let lastSimNow = performance.now();
+
+      function phiConductor(r, z) {
+        const H = simState.H;
+        const Rb = simState.Rb_cm * 0.01;
+        const Rtip = Math.min(simState.Rtip_cm * 0.01, Rb);
+
+        if (simState.shape === 'hemisphere') {
+          return Math.hypot(r, z) - H;
+        }
+        if (simState.shape === 'flat') {
+          const rf = Math.min(Rtip, Rb * 0.92, H * 0.45);
+          const drB = r - (Rb - rf);
+          const dzB = z - (H - rf);
+          if (drB > 0 && dzB > 0) return Math.hypot(drB, dzB) - rf;
+          return Math.max(r - Rb, z - H);
+        }
+        if (simState.shape === 'conical') {
+          const hHead = Math.min(Math.max(2.6 * Rb, 0.16), 0.55 * H);
+          const zNeck = Math.max(0.0, H - hHead);
+          const rApex = Math.min(Rtip * 0.5, Rb * 0.85);
+          const zCenter = H - rApex;
+          const dCyl = Math.max(r - Rb, z - zNeck);
+          let dCone = 1e9;
+          if (zCenter > zNeck + 1e-6) {
+            const slope = (Rb - rApex) / (zCenter - zNeck);
+            const rCone = Rb - slope * (z - zNeck);
+            dCone = Math.max(r - rCone, zNeck - z, z - zCenter);
+          }
+          const dCap = Math.hypot(r, z - zCenter) - rApex;
+          return Math.min(dCyl, dCone, dCap);
+        }
+        // 'tapered'
+        const hHead = Math.abs(Rtip - Rb) < 1e-5 ? Rb : Math.min(Math.max(2.4 * Rb, Rtip), 0.50 * H);
+        const zNeck = Math.max(0.0, H - hHead);
+        const zCenter = H - Rtip;
+        const dCyl = Math.max(r - Rb, z - zNeck);
+        let dCone = 1e9;
+        if (zCenter > zNeck + 1e-6) {
+          const slope = (Rb - Rtip) / (zCenter - zNeck);
+          const rCone = Rb - slope * (z - zNeck);
+          dCone = Math.max(r - rCone, zNeck - z, z - zCenter);
+        }
+        const dCap = Math.hypot(r, z - zCenter) - Rtip;
+        return Math.min(dCyl, dCone, dCap);
+      }
+
+      function solveExpStretch(d0, span) {
+        let lo = 1e-3, hi = 18.0;
+        for (let it = 0; it < 40; it++) {
+          const mid = 0.5 * (lo + hi);
+          if (d0 * (Math.exp(mid) - 1.0) / mid < span) lo = mid;
+          else hi = mid;
+        }
+        return 0.5 * (lo + hi);
+      }
+
+      function buildStretchedGrid() {
+        const H = simState.H;
+        const Rb = simState.Rb_cm * 0.01;
+        const Rtip = Math.min(simState.Rtip_cm * 0.01, Rb);
+
+        const rMax = simState.shape === 'hemisphere' ? 6.5 * H : Math.max(4.5 * H, 5.5);
+        const zMax = simState.shape === 'hemisphere' ? 7.0 * H : Math.max(5.5 * H, 6.5);
+
+        const rFineEnd = simState.shape === 'hemisphere'
+          ? 1.35 * H
+          : Math.min(Math.max(3.5 * Rb, 0.22), 1.0);
+        const nFineR = 34;
+        for (let i = 0; i < nFineR; i++) {
+          rGrid[i] = (i / (nFineR - 1)) * rFineEnd;
+        }
+        const dr0 = rGrid[1] - rGrid[0];
+        const nCoarseR = Nr - nFineR;
+        const alphaR = solveExpStretch(dr0, rMax - rFineEnd);
+        for (let k = 1; k <= nCoarseR; k++) {
+          const t = k / nCoarseR;
+          rGrid[nFineR - 1 + k] = rFineEnd + dr0 * (Math.exp(alphaR * t) - 1.0) / alphaR;
+        }
+
+        const zBand = simState.shape === 'hemisphere'
+          ? 0.35 * H
+          : Math.min(Math.max(4.5 * Rtip, 0.14), 0.32 * H);
+        const zA = Math.max(0.08 * H, H - zBand);
+        const zB = H + zBand;
+
+        const nBot = 20;
+        const nMid = 44;
+        const nTop = Nz - nBot - nMid;
+
+        for (let j = 0; j < nBot; j++) zGrid[j] = (j / nBot) * zA;
+        for (let j = 0; j < nMid; j++) zGrid[nBot + j] = zA + (j / (nMid - 1)) * (zB - zA);
+        const dz0 = zGrid[nBot + 1] - zGrid[nBot];
+        const alphaZ = solveExpStretch(dz0, zMax - zB);
+        for (let k = 1; k <= nTop; k++) {
+          const t = k / nTop;
+          zGrid[nBot + nMid - 1 + k] = zB + dz0 * (Math.exp(alphaZ * t) - 1.0) / alphaZ;
+        }
+      }
+
+      function fracBoundary(r0, z0, sr, sz) {
+        let lo = 0.0, hi = 1.0;
+        for (let it = 0; it < 28; it++) {
+          const mid = 0.5 * (lo + hi);
+          if (phiConductor(r0 + mid * sr, z0 + mid * sz) <= 0.0) hi = mid;
+          else lo = mid;
+        }
+        return Math.max(0.02, hi);
+      }
+
+      function solveFields() {
+        buildStretchedGrid();
+
+        for (let i = 0; i < Nr; i++) {
+          const r = rGrid[i];
+          for (let j = 0; j < Nz; j++) {
+            const z = zGrid[j];
+            const idx = i * Nz + j;
+            const ins = phiConductor(r, z) <= 0.0 ? 1 : 0;
+            insideMask[idx] = ins;
+            const isBnd = (j === 0 || j === Nz - 1 || i === Nr - 1 || ins === 1);
+            dirichMask[idx] = isBnd ? 1 : 0;
+
+            if (ins === 1 || j === 0) {
+              V[idx] = 0.0;
+            } else if (j === Nz - 1 || i === Nr - 1) {
+              V[idx] = z;
+            } else {
+              V[idx] = z * (1.0 - 0.14 * Math.exp(-r / Math.max(0.25, simState.H)));
+            }
+          }
+        }
+
+        for (let i = 0; i < Nr - 1; i++) {
+          const r = rGrid[i];
+          const drL = i > 0 ? rGrid[i] - rGrid[i - 1] : rGrid[1] - rGrid[0];
+          const drR = rGrid[i + 1] - rGrid[i];
+
+          for (let j = 1; j < Nz - 1; j++) {
+            const idx = i * Nz + j;
+            if (dirichMask[idx]) continue;
+
+            const z = zGrid[j];
+            const dzD = zGrid[j] - zGrid[j - 1];
+            const dzU = zGrid[j + 1] - zGrid[j];
+
+            let L = drL, Rr = drR, D = dzD, U = dzU;
+            if (i > 0 && insideMask[(i - 1) * Nz + j]) L = drL * fracBoundary(r, z, -drL, 0);
+            if (insideMask[(i + 1) * Nz + j]) Rr = drR * fracBoundary(r, z, drR, 0);
+            if (insideMask[i * Nz + (j - 1)]) D = dzD * fracBoundary(r, z, 0, -dzD);
+            if (insideMask[i * Nz + (j + 1)]) U = dzU * fracBoundary(r, z, 0, dzU);
+
+            distL[idx] = L;
+            distR[idx] = Rr;
+            distD[idx] = D;
+            distU[idx] = U;
+
+            cU[idx] = 2.0 / (U * (U + D));
+            cD[idx] = 2.0 / (D * (U + D));
+
+            if (i === 0) {
+              const cr = 4.0 / (Rr * Rr);
+              const c0 = -cr - 2.0 / (U * D);
+              cR[idx] = cr;
+              cL[idx] = 0.0;
+              invC0[idx] = -1.0 / c0;
+            } else {
+              const cr = 2.0 / (Rr * (L + Rr)) + L / (r * Rr * (L + Rr));
+              const cl = Math.max(0.0, 2.0 / (L * (L + Rr)) - Rr / (r * L * (L + Rr)));
+              const c0 = -2.0 / (L * Rr) + (Rr * Rr - L * L) / (r * L * Rr * (L + Rr)) - 2.0 / (U * D);
+              cR[idx] = cr;
+              cL[idx] = cl;
+              invC0[idx] = -1.0 / c0;
+            }
+          }
+        }
+
+        // Red-Black SOR
+        const omega = 1.87;
+        for (let iter = 0; iter < 260; iter++) {
+          let maxDiff = 0.0;
+          for (let parity = 0; parity < 2; parity++) {
+            for (let i = 0; i < Nr - 1; i++) {
+              const row = i * Nz;
+              for (let j = 1 + ((i + parity) & 1); j < Nz - 1; j += 2) {
+                const idx = row + j;
+                if (dirichMask[idx]) continue;
+                const vL = i > 0 ? V[idx - Nz] : 0.0;
+                const rhs = cR[idx] * V[idx + Nz] + cL[idx] * vL + cU[idx] * V[idx + 1] + cD[idx] * V[idx - 1];
+                const vNew = rhs * invC0[idx];
+                const d = omega * (vNew - V[idx]);
+                V[idx] += d;
+                const ad = d < 0 ? -d : d;
+                if (ad > maxDiff) maxDiff = ad;
+              }
+            }
+          }
+          if (maxDiff < 1e-6) break;
+        }
+
+        const H = simState.H;
+        const E0_MVm = simState.E0_kVm * 1e-3;
+        const I0_kA = simState.I0_kA;
+        let maxBetaDomain = 0.0;
+        let anyBreakdown = false;
+
+        for (let i = 0; i < Nr; i++) {
+          const r = rGrid[i];
+          const row = i * Nz;
+          for (let j = 0; j < Nz; j++) {
+            const z = zGrid[j];
+            const idx = row + j;
+
+            if (insideMask[idx]) {
+              Er[idx] = 0;
+              Ez[idx] = 0;
+              Emag[idx] = 0;
+              Bphi[idx] = 0;
+              continue;
+            }
+
+            let dVdr = 0.0;
+            if (i > 0 && i < Nr - 1) {
+              const L = distL[idx] || (rGrid[i] - rGrid[i - 1]);
+              const Rr = distR[idx] || (rGrid[i + 1] - rGrid[i]);
+              const vL = insideMask[idx - Nz] ? 0.0 : V[idx - Nz];
+              const vR = insideMask[idx + Nz] ? 0.0 : V[idx + Nz];
+              dVdr = (L / (Rr * (L + Rr))) * vR - (Rr / (L * (L + Rr))) * vL + ((Rr * Rr - L * L) / (L * Rr * (L + Rr))) * V[idx];
+            } else if (i === Nr - 1) {
+              dVdr = (V[idx] - V[idx - Nz]) / (rGrid[i] - rGrid[i - 1]);
+            }
+
+            let dVdz = 1.0;
+            if (j === 0) {
+              dVdz = V[idx + 1] / (zGrid[1] - zGrid[0]);
+            } else if (j === Nz - 1) {
+              dVdz = (V[idx] - V[idx - 1]) / (zGrid[j] - zGrid[j - 1]);
+            } else {
+              const D = distD[idx] || (zGrid[j] - zGrid[j - 1]);
+              const U = distU[idx] || (zGrid[j + 1] - zGrid[j]);
+              const vD = insideMask[idx - 1] ? 0.0 : V[idx - 1];
+              const vU = insideMask[idx + 1] ? 0.0 : V[idx + 1];
+              dVdz = (D / (U * (U + D))) * vU - (U / (D * (U + D))) * vD + ((U * U - D * D) / (D * U * (U + D))) * V[idx];
+            }
+
+            const er = -dVdr;
+            const ez = -dVdz;
+            const em = Math.hypot(er, ez);
+            Er[idx] = er;
+            Ez[idx] = ez;
+            Emag[idx] = em;
+
+            if (em > maxBetaDomain) maxBetaDomain = em;
+            if (em * E0_MVm >= 3.0) anyBreakdown = true;
+
+            Bphi[idx] = evalBiotSavart_mT(r, z, H, I0_kA);
+          }
+        }
+
+        // Cubic regression right above apex (r = 0, z = H)
+        let j0 = 0;
+        while (j0 < Nz - 6 && zGrid[j0] <= H + 1e-6) j0++;
+
+        let S2 = 0, S3 = 0, S4 = 0, S5 = 0, S6 = 0, T1 = 0, T2 = 0, T3 = 0;
+        for (let k = 0; k < 5; k++) {
+          const jk = Math.min(Nz - 1, j0 + k);
+          const s = zGrid[jk] - H;
+          const vk = V[jk];
+          const s2 = s * s, s3 = s2 * s;
+          S2 += s2; S3 += s3; S4 += s2 * s2; S5 += s3 * s2; S6 += s3 * s3;
+          T1 += s * vk; T2 += s2 * vk; T3 += s3 * vk;
+        }
+        const det = S2 * (S4 * S6 - S5 * S5) - S3 * (S3 * S6 - S5 * S4) + S4 * (S3 * S5 - S4 * S4);
+        const det1 = T1 * (S4 * S6 - S5 * S5) - S3 * (T2 * S6 - S5 * T3) + S4 * (T2 * S5 - S4 * T3);
+        const betaTip = Math.max(0.5, Math.abs(det) > 1e-20 ? det1 / det : T1 / (S2 || 1));
+
+        const sArr = [0.0];
+        const ezArr = [betaTip];
+        for (let j = j0; j < Nz - 1; j++) {
+          const s = zGrid[j] - H;
+          if (s > 0.36) break;
+          sArr.push(s);
+          ezArr.push(Math.max(0.0, -Ez[j]));
+        }
+
+        simMetrics.betaTip = betaTip;
+        simMetrics.Emax_MVm = Math.max(betaTip, maxBetaDomain) * E0_MVm;
+        simMetrics.breakdownAny = anyBreakdown;
+        simMetrics.sAxis_m = sArr;
+        simMetrics.EzAxis_norm = ezArr;
+
+        syncSelectedVector();
+        updateMetricCards();
+      }
+
+      function evalBiotSavart_mT(r, z, H, I0_kA) {
+        if (r < 1e-5) return 0.0;
+        if (phiConductor(r, z) <= 0.0) return 0.0;
+        const t1 = (H - z) / Math.hypot(r, H - z);
+        const t2 = (H + z) / Math.hypot(r, H + z);
+        return Math.max(0.0, (0.1 * I0_kA / r) * (t1 + t2));
+      }
+
+      function findCell(arr, val) {
+        const n = arr.length;
+        if (val <= arr[0]) return { idx: 0, t: 0 };
+        if (val >= arr[n - 1]) return { idx: n - 2, t: 1 };
+        let lo = 0, hi = n - 1;
+        while (hi - lo > 1) {
+          const mid = (lo + hi) >> 1;
+          if (arr[mid] <= val) lo = mid;
+          else hi = mid;
+        }
+        const span = arr[lo + 1] - arr[lo];
+        return { idx: lo, t: span > 0 ? (val - arr[lo]) / span : 0 };
+      }
+
+      function queryAt(rAbs, zVal) {
+        const inside = phiConductor(rAbs, zVal) <= 0.0;
+        if (inside) {
+          return { inside: true, V_kV: 0, Er_norm: 0, Ez_norm: 0, Emag_norm: 0, E_kVm: 0, B_mT: 0 };
+        }
+        const cr = findCell(rGrid, rAbs);
+        const cz = findCell(zGrid, Math.max(0, zVal));
+        const i0 = cr.idx, j0 = cz.idx;
+        const tx = cr.t, ty = cz.t;
+
+        const w00 = (1 - tx) * (1 - ty);
+        const w10 = tx * (1 - ty);
+        const w01 = (1 - tx) * ty;
+        const w11 = tx * ty;
+
+        const k00 = i0 * Nz + j0;
+        const k10 = (i0 + 1) * Nz + j0;
+        const k01 = i0 * Nz + (j0 + 1);
+        const k11 = (i0 + 1) * Nz + (j0 + 1);
+
+        const vNorm = w00 * V[k00] + w10 * V[k10] + w01 * V[k01] + w11 * V[k11];
+        const er = w00 * Er[k00] + w10 * Er[k10] + w01 * Er[k01] + w11 * Er[k11];
+        const ez = w00 * Ez[k00] + w10 * Ez[k10] + w01 * Ez[k01] + w11 * Ez[k11];
+        const em = Math.hypot(er, ez);
+        const bVal = evalBiotSavart_mT(rAbs, Math.max(0, zVal), simState.H, simState.I0_kA);
+
+        return {
+          inside: false,
+          V_kV: vNorm * simState.E0_kVm,
+          Er_norm: er,
+          Ez_norm: ez,
+          Emag_norm: em,
+          E_kVm: em * simState.E0_kVm,
+          B_mT: bVal,
+        };
+      }
+
+      function updateMetricCards() {
+        document.getElementById('card-beta').textContent = simMetrics.betaTip.toFixed(2);
+        if (simState.shape === 'hemisphere') {
+          const errPct = (Math.abs(simMetrics.betaTip - 3.0) / 3.0) * 100;
+          document.getElementById('card-beta-sub').textContent = `Eksak 3.00 (${errPct.toFixed(2)}%)`;
+        } else {
+          document.getElementById('card-beta-sub').textContent = `H/Rtip = ${((simState.H * 100) / simState.Rtip_cm).toFixed(0)}`;
+        }
+
+        document.getElementById('card-emax').textContent = simMetrics.Emax_MVm.toFixed(2);
+        document.getElementById('card-bd-sub').textContent = simMetrics.breakdownAny
+          ? 'Melewati 3.0 MV/m'
+          : 'Di bawah 3.0 MV/m';
+
+        document.getElementById('card-bprobe').textContent = selectedVector.B_mT.toFixed(2);
+      }
+
+      // ======================================================================
+      // 5. 360° & 2D INTERACTIVE VECTOR FIELD VISUALIZATION WITH MORPHING
+      // ======================================================================
+      const simCanvas = document.getElementById('sim-canvas');
+      const sCtx = simCanvas.getContext('2d');
+
+      function getViewBounds() {
+        const H = simState.H;
+        return {
+          viewRMax: Math.max(1.15, H * 0.85),
+          viewZMax: Math.max(2.35, H * 1.65),
+        };
+      }
+
+      function morphLerp(key, tgt, alpha) {
+        let cur = vectorMorphMap.get(key);
+        if (!cur) {
+          cur = { ...tgt };
+          vectorMorphMap.set(key, cur);
+          return cur;
+        }
+        cur.x1 += (tgt.x1 - cur.x1) * alpha;
+        cur.y1 += (tgt.y1 - cur.y1) * alpha;
+        cur.x2 += (tgt.x2 - cur.x2) * alpha;
+        cur.y2 += (tgt.y2 - cur.y2) * alpha;
+        cur.r += (tgt.r - cur.r) * alpha;
+        cur.z += (tgt.z - cur.z) * alpha;
+        cur.V_kV = tgt.V_kV;
+        cur.E_kVm = tgt.E_kVm;
+        cur.B_mT = tgt.B_mT;
+        cur.depth = tgt.depth;
+        cur.phaseOffset = tgt.phaseOffset;
+        return cur;
+      }
+
+      function animateSimulation(now) {
+        const dt = Math.min(0.05, (now - lastSimNow) * 0.001);
+        lastSimNow = now;
+
+        if (activeView === 'sim') {
+          if (!simState.vecAnimPaused) {
+            fluxPhase = (fluxPhase + dt * 1.35) % 1.0;
+          }
+
+          const morphAlpha = 1.0 - Math.exp(-11.0 * dt);
+          const rect = simCanvas.parentElement.getBoundingClientRect();
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          const w = Math.max(240, Math.floor(rect.width * dpr));
+          const h = Math.max(240, Math.floor(rect.height * dpr));
+          if (simCanvas.width !== w || simCanvas.height !== h) {
+            simCanvas.width = w;
+            simCanvas.height = h;
+          }
+
+          vectorHitboxes = [];
+          if (simState.viewMode === '360') {
+            render360Scene(sCtx, w, h, dpr, morphAlpha);
+          } else {
+            render2DScene(sCtx, w, h, dpr, morphAlpha);
+          }
+
+          syncSelectedVector();
+          renderCharts();
+        }
+        requestAnimationFrame(animateSimulation);
+      }
+
+      function render360Scene(ctx, w, h, dpr, morphAlpha) {
+        const { viewRMax, viewZMax } = getViewBounds();
+        const H = simState.H;
+        const Rb = simState.Rb_cm * 0.01;
+
+        ctx.clearRect(0, 0, w, h);
+        ctx.fillStyle = '#F6F4EF';
+        ctx.fillRect(0, 0, w, h);
+
+        const cx = w * 0.5;
+        const cy = h * 0.68;
+        const scale = (Math.min(w, h) * 0.52 * simState.camZoom) / viewZMax;
+        const yaw = simState.camYaw;
+        const pitch = simState.camPitch;
+        const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+        const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
+        const pivotZ = H * 0.48;
+
+        function proj3D(x, y, z) {
+          const xr = x * cosY - y * sinY;
+          const yr = x * sinY + y * cosY;
+          const zs = z - pivotZ;
+          const yp = yr * cosP - zs * sinP;
+          const zp = yr * sinP + zs * cosP;
+          const camD = viewZMax * 2.6;
+          const persp = camD / Math.max(0.4, camD + yp);
+          return {
+            x: cx + xr * scale * persp,
+            y: cy - zp * scale * persp,
+            depth: yp,
+            persp,
+          };
+        }
+
+        // Ground Plane Polar Grid (z = 0)
+        ctx.strokeStyle = '#E6E1D6';
+        ctx.lineWidth = 1.0 * dpr;
+        for (let rIdx = 1; rIdx <= 4; rIdx++) {
+          const rr = (rIdx / 4) * viewRMax;
+          ctx.beginPath();
+          for (let k = 0; k <= 60; k++) {
+            const th = (k / 60) * Math.PI * 2;
+            const p = proj3D(rr * Math.cos(th), rr * Math.sin(th), 0);
+            if (k === 0) ctx.moveTo(p.x, p.y);
+            else ctx.lineTo(p.x, p.y);
+          }
+          ctx.stroke();
+        }
+        for (let m = 0; m < 12; m++) {
+          const th = (m / 12) * Math.PI * 2;
+          const p0 = proj3D(0, 0, 0);
+          const p1 = proj3D(viewRMax * Math.cos(th), viewRMax * Math.sin(th), 0);
+          ctx.beginPath();
+          ctx.moveTo(p0.x, p0.y);
+          ctx.lineTo(p1.x, p1.y);
+          ctx.stroke();
+        }
+
+        // Equipotential Lines (V = const)
+        if (simState.showV) {
+          const slicePhi = -yaw;
+          const cosS = Math.cos(slicePhi), sinS = Math.sin(slicePhi);
+          ctx.strokeStyle = 'rgba(90, 127, 160, 0.24)';
+          ctx.lineWidth = 1.0 * dpr;
+          for (let lv = 1; lv <= 8; lv++) {
+            const vTarget = (lv / 9) * viewZMax * simState.E0_kVm;
+            ctx.beginPath();
+            let started = false;
+            for (let ir = -24; ir <= 24; ir++) {
+              const rVal = (ir / 24) * viewRMax;
+              let zFound = null;
+              for (let st = 1; st <= 40; st++) {
+                const zTest = (st / 40) * viewZMax;
+                const q = queryAt(Math.abs(rVal), zTest);
+                if (!q.inside && q.V_kV >= vTarget) {
+                  zFound = zTest;
+                  break;
+                }
+              }
+              if (zFound !== null) {
+                const p = proj3D(rVal * cosS, rVal * sinS, zFound);
+                if (!started) { ctx.moveTo(p.x, p.y); started = true; }
+                else ctx.lineTo(p.x, p.y);
+              } else {
+                started = false;
+              }
+            }
+            ctx.stroke();
+          }
+        }
+
+        // Air Breakdown Threshold Halo (>= 3.0 MV/m)
+        if (simState.showBD && simMetrics.breakdownAny) {
+          const pTip = proj3D(0, 0, H);
+          const haloR = Math.max(18 * dpr, 0.14 * scale * pTip.persp);
+          const glow = ctx.createRadialGradient(pTip.x, pTip.y, 2 * dpr, pTip.x, pTip.y, haloR);
+          glow.addColorStop(0, 'rgba(90, 127, 160, 0.30)');
+          glow.addColorStop(0.6, 'rgba(90, 127, 160, 0.10)');
+          glow.addColorStop(1, 'rgba(90, 127, 160, 0)');
+          ctx.fillStyle = glow;
+          ctx.beginPath();
+          ctx.arc(pTip.x, pTip.y, haloR, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 3D Revolved Metallic Conductor Mesh
+        const prof = getConductorHalfProfile();
+        const nAz = 32;
+        const quads = [];
+        for (let k = 0; k < prof.length - 1; k++) {
+          const [r0, z0] = prof[k];
+          const [r1, z1] = prof[k + 1];
+          for (let a = 0; a < nAz; a++) {
+            const th0 = (a / nAz) * Math.PI * 2;
+            const th1 = ((a + 1) / nAz) * Math.PI * 2;
+            const p00 = proj3D(r0 * Math.cos(th0), r0 * Math.sin(th0), z0);
+            const p10 = proj3D(r0 * Math.cos(th1), r0 * Math.sin(th1), z0);
+            const p11 = proj3D(r1 * Math.cos(th1), r1 * Math.sin(th1), z1);
+            const p01 = proj3D(r1 * Math.cos(th0), r1 * Math.sin(th0), z1);
+            const depth = 0.25 * (p00.depth + p10.depth + p11.depth + p01.depth);
+            const shade = 0.5 + 0.42 * Math.cos(0.5 * (th0 + th1) + yaw - 0.7);
+            quads.push({ p00, p10, p11, p01, depth, shade });
+          }
+        }
+        quads.sort((a, b) => b.depth - a.depth);
+        for (const q of quads) {
+          const lum = Math.round(92 + q.shade * 126);
+          ctx.fillStyle = `rgb(${lum}, ${lum + 6}, ${Math.min(255, lum + 16)})`;
+          ctx.strokeStyle = 'rgba(74, 71, 64, 0.16)';
+          ctx.lineWidth = 0.5 * dpr;
+          ctx.beginPath();
+          ctx.moveTo(q.p00.x, q.p00.y);
+          ctx.lineTo(q.p10.x, q.p10.y);
+          ctx.lineTo(q.p11.x, q.p11.y);
+          ctx.lineTo(q.p01.x, q.p01.y);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        // Build Electric (E) & Magnetic (B) Vector Arrows with Morphing
+        const arrows = [];
+
+        if (simState.showE) {
+          const rShells = [Math.max(Rb + 0.06, 0.16 * viewRMax), 0.36 * viewRMax, 0.58 * viewRMax];
+          const zHeights = [0.22 * H, 0.52 * H, 0.80 * H, 1.02 * H, 1.24 * H];
+          const azAngles = [0, Math.PI * 0.5, Math.PI, Math.PI * 1.5];
+
+          rShells.forEach((rVal, sIdx) => {
+            zHeights.forEach((zVal, hIdx) => {
+              if (phiConductor(rVal, zVal) <= 0.02) return;
+              const q = queryAt(rVal, zVal);
+              if (q.inside) return;
+
+              const mag = q.Emag_norm || 1e-5;
+              const ur = q.Er_norm / mag;
+              const uz = q.Ez_norm / mag;
+              const lenWorld = (0.08 + 0.05 * Math.min(1, Math.log10(1 + mag) / 1.4)) * viewZMax;
+
+              azAngles.forEach((phiVal, aIdx) => {
+                const cosP = Math.cos(phiVal), sinP = Math.sin(phiVal);
+                const bx = rVal * cosP;
+                const by = rVal * sinP;
+                const bz = zVal;
+                const p1 = proj3D(bx, by, bz);
+                const p2 = proj3D(bx + ur * cosP * lenWorld, by + ur * sinP * lenWorld, bz + uz * lenWorld);
+
+                const key = `E_s${sIdx}_h${hIdx}_a${aIdx}`;
+                const morphed = morphLerp(key, {
+                  key,
+                  type: 'E',
+                  r: rVal,
+                  z: zVal,
+                  V_kV: q.V_kV,
+                  E_kVm: q.E_kVm,
+                  B_mT: q.B_mT,
+                  x1: p1.x,
+                  y1: p1.y,
+                  x2: p2.x,
+                  y2: p2.y,
+                  depth: 0.5 * (p1.depth + p2.depth),
+                  phaseOffset: (hIdx * 0.19 + sIdx * 0.13) % 1.0,
+                }, morphAlpha);
+                arrows.push(morphed);
+              });
+            });
+          });
+        }
+
+        if (simState.showB) {
+          const bRingsR = [Math.max(Rb + 0.07, 0.18 * viewRMax), 0.38 * viewRMax];
+          const bHeights = [0.25 * H, 0.55 * H, 0.85 * H, 1.08 * H];
+          const nPts = 8;
+
+          bRingsR.forEach((rVal, rIdx) => {
+            bHeights.forEach((zVal, hIdx) => {
+              if (phiConductor(rVal, zVal) <= 0.01) return;
+              const bVal = evalBiotSavart_mT(rVal, zVal, H, simState.I0_kA);
+              if (bVal < 0.05) return;
+
+              ctx.strokeStyle = 'rgba(13, 148, 136, 0.22)';
+              ctx.lineWidth = 0.9 * dpr;
+              ctx.beginPath();
+              for (let k = 0; k <= 40; k++) {
+                const th = (k / 40) * Math.PI * 2;
+                const p = proj3D(rVal * Math.cos(th), rVal * Math.sin(th), zVal);
+                if (k === 0) ctx.moveTo(p.x, p.y);
+                else ctx.lineTo(p.x, p.y);
+              }
+              ctx.stroke();
+
+              const q = queryAt(rVal, zVal);
+              const arrowLen = (0.075 + 0.045 * Math.min(1, bVal / Math.max(1, 20.0))) * viewZMax;
+
+              for (let aIdx = 0; aIdx < nPts; aIdx++) {
+                const phiVal = (aIdx / nPts) * Math.PI * 2;
+                const tx = -Math.sin(phiVal);
+                const ty = Math.cos(phiVal);
+                const sx = rVal * Math.cos(phiVal) - 0.5 * arrowLen * tx;
+                const sy = rVal * Math.sin(phiVal) - 0.5 * arrowLen * ty;
+                const p1 = proj3D(sx, sy, zVal);
+                const p2 = proj3D(sx + arrowLen * tx, sy + arrowLen * ty, zVal);
+
+                const key = `B_r${rIdx}_h${hIdx}_a${aIdx}`;
+                const morphed = morphLerp(key, {
+                  key,
+                  type: 'B',
+                  r: rVal,
+                  z: zVal,
+                  V_kV: q.V_kV,
+                  E_kVm: q.E_kVm,
+                  B_mT: bVal,
+                  x1: p1.x,
+                  y1: p1.y,
+                  x2: p2.x,
+                  y2: p2.y,
+                  depth: 0.5 * (p1.depth + p2.depth),
+                  phaseOffset: (aIdx / nPts + hIdx * 0.11) % 1.0,
+                }, morphAlpha);
+                arrows.push(morphed);
+              }
+            });
+          });
+        }
+
+        arrows.sort((a, b) => b.depth - a.depth);
+        for (const arr of arrows) {
+          const isSel = selectedVector && selectedVector.key === arr.key;
+          const isHov = hoveredVector && hoveredVector.key === arr.key;
+          drawAnimatedVectorArrow(ctx, arr, dpr, isSel, isHov);
+          vectorHitboxes.push(arr);
+        }
+      }
+
+      function render2DScene(ctx, w, h, dpr, morphAlpha) {
+        const { viewRMax, viewZMax } = getViewBounds();
+        const H = simState.H;
+        const Rb = simState.Rb_cm * 0.01;
+
+        const padL = 44 * dpr, padR = 16 * dpr, padT = 56 * dpr, padB = 42 * dpr;
+        const plotW = w - padL - padR;
+        const plotH = h - padT - padB;
+
+        ctx.clearRect(0, 0, w, h);
+        ctx.fillStyle = '#FDFCF9';
+        ctx.fillRect(0, 0, w, h);
+
+        const rToX = (r) => padL + ((r + viewRMax) / (2 * viewRMax)) * plotW;
+        const zToY = (z) => padT + (1.0 - z / viewZMax) * plotH;
+
+        if (simState.showV) {
+          const cols = 68, rows = 60;
+          const cw = plotW / cols, ch = plotH / rows;
+          for (let ic = 0; ic < cols; ic++) {
+            const rMid = -viewRMax + ((ic + 0.5) / cols) * (2 * viewRMax);
+            for (let jr = 0; jr < rows; jr++) {
+              const zMid = (1.0 - (jr + 0.5) / rows) * viewZMax;
+              const q = queryAt(Math.abs(rMid), zMid);
+              if (q.inside) continue;
+              const norm = Math.min(1, Math.log10(Math.max(1, q.Emag_norm)) / Math.log10(Math.max(4, simMetrics.betaTip)));
+              ctx.fillStyle = `rgba(90, 127, 160, ${(norm * 0.22).toFixed(3)})`;
+              ctx.fillRect(padL + ic * cw, padT + jr * ch, cw + 0.6, ch + 0.6);
+            }
+          }
+        }
+
+        ctx.strokeStyle = '#E6E1D6';
+        ctx.lineWidth = 1.0 * dpr;
+        for (const f of [-0.8, -0.4, 0, 0.4, 0.8]) {
+          const x = rToX(f * viewRMax);
+          ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT + plotH); ctx.stroke();
+        }
+        for (let k = 1; k <= 4; k++) {
+          const y = zToY((k / 5) * viewZMax);
+          ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + plotW, y); ctx.stroke();
+        }
+
+        if (simState.showBD && simMetrics.breakdownAny) {
+          const px = rToX(0), py = zToY(H), rad = 26 * dpr;
+          const g = ctx.createRadialGradient(px, py, 2 * dpr, px, py, rad);
+          g.addColorStop(0, 'rgba(90, 127, 160, 0.34)');
+          g.addColorStop(1, 'rgba(90, 127, 160, 0)');
+          ctx.fillStyle = g;
+          ctx.beginPath(); ctx.arc(px, py, rad, 0, Math.PI * 2); ctx.fill();
+        }
+
+        const prof = getConductorHalfProfile();
+        ctx.save();
+        ctx.beginPath();
+        prof.forEach(([r, z], idx) => (idx === 0 ? ctx.moveTo(rToX(r), zToY(z)) : ctx.lineTo(rToX(r), zToY(z))));
+        for (let k = prof.length - 1; k >= 0; k--) ctx.lineTo(rToX(-prof[k][0]), zToY(prof[k][1]));
+        ctx.closePath();
+        const metGrad = ctx.createLinearGradient(rToX(-Rb), 0, rToX(Rb), 0);
+        metGrad.addColorStop(0, '#6B675E');
+        metGrad.addColorStop(0.4, '#D5CEBF');
+        metGrad.addColorStop(1, '#4A4740');
+        ctx.fillStyle = metGrad;
+        ctx.fill();
+        ctx.strokeStyle = '#2B2A27';
+        ctx.lineWidth = 1.2 * dpr;
+        ctx.stroke();
+        ctx.restore();
+
+        const rCols = [-0.65, -0.35, -0.16, 0.16, 0.35, 0.65].map((f) => f * viewRMax);
+        const zRows = [0.2, 0.45, 0.7, 0.92, 1.15, 1.38].map((f) => f * H);
+
+        rCols.forEach((rSigned, cIdx) => {
+          zRows.forEach((zVal, rIdx) => {
+            const rAbs = Math.abs(rSigned);
+            if (phiConductor(rAbs, zVal) <= 0.02) return;
+            const q = queryAt(rAbs, zVal);
+            if (q.inside) return;
+
+            if (simState.showE) {
+              const mag = q.Emag_norm || 1e-5;
+              const ur = ((rSigned >= 0 ? 1 : -1) * q.Er_norm) / mag;
+              const uz = q.Ez_norm / mag;
+              const px = rToX(rSigned), py = zToY(zVal);
+              const lenPx = (18 + 10 * Math.min(1, Math.log10(1 + mag) / 1.3)) * dpr;
+              const key = `2D_E_${cIdx}_${rIdx}`;
+              const morphed = morphLerp(key, {
+                key,
+                type: 'E',
+                r: rAbs,
+                z: zVal,
+                V_kV: q.V_kV,
+                E_kVm: q.E_kVm,
+                B_mT: q.B_mT,
+                x1: px - 0.4 * lenPx * ur,
+                y1: py + 0.4 * lenPx * uz,
+                x2: px + 0.6 * lenPx * ur,
+                y2: py - 0.6 * lenPx * uz,
+                depth: 0,
+                phaseOffset: (rIdx * 0.17 + cIdx * 0.11) % 1.0,
+              }, morphAlpha);
+
+              const isSel = selectedVector && selectedVector.key === morphed.key;
+              const isHov = hoveredVector && hoveredVector.key === morphed.key;
+              drawAnimatedVectorArrow(ctx, morphed, dpr, isSel, isHov);
+              vectorHitboxes.push(morphed);
+            }
+
+            if (simState.showB) {
+              const px = rToX(rSigned), py = zToY(zVal);
+              const rad = (7 + 4 * Math.min(1, q.B_mT / 15.0)) * dpr;
+              const key = `2D_B_${cIdx}_${rIdx}`;
+              const morphed = morphLerp(key, {
+                key,
+                type: 'B',
+                r: rAbs,
+                z: zVal,
+                V_kV: q.V_kV,
+                E_kVm: q.E_kVm,
+                B_mT: q.B_mT,
+                x1: px - rad,
+                y1: py,
+                x2: px + rad,
+                y2: py,
+                depth: 0,
+                phaseOffset: (rIdx * 0.15 + cIdx * 0.21) % 1.0,
+              }, morphAlpha);
+
+              const isSel = selectedVector && selectedVector.key === morphed.key;
+              const isHov = hoveredVector && hoveredVector.key === morphed.key;
+              const pulse = simState.vecAnimPaused ? 1.0 : (1.0 + 0.12 * Math.sin((fluxPhase + morphed.phaseOffset) * Math.PI * 2));
+              const mx = 0.5 * (morphed.x1 + morphed.x2);
+              const my = 0.5 * (morphed.y1 + morphed.y2);
+              const rDraw = Math.abs(morphed.x2 - morphed.x1) * 0.5 * pulse;
+
+              ctx.save();
+              ctx.strokeStyle = isSel ? '#C4694F' : isHov ? '#2B2A27' : '#6C9A82';
+              ctx.lineWidth = (isSel ? 2.2 : 1.5) * dpr;
+              ctx.fillStyle = isSel ? 'rgba(196, 105, 79, 0.12)' : 'rgba(13, 148, 136, 0.10)';
+              ctx.beginPath();
+              ctx.arc(mx, my, rDraw, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.stroke();
+
+              if (rSigned < 0) {
+                ctx.fillStyle = ctx.strokeStyle;
+                ctx.beginPath(); ctx.arc(mx, my, 2.2 * dpr, 0, Math.PI * 2); ctx.fill();
+              } else {
+                const d = rDraw * 0.52;
+                ctx.beginPath();
+                ctx.moveTo(mx - d, my - d); ctx.lineTo(mx + d, my + d);
+                ctx.moveTo(mx + d, my - d); ctx.lineTo(mx - d, my + d);
+                ctx.stroke();
+              }
+              ctx.restore();
+              vectorHitboxes.push(morphed);
+            }
+          });
+        });
+
+        ctx.strokeStyle = '#E6E1D6';
+        ctx.lineWidth = 1.1 * dpr;
+        ctx.strokeRect(padL, padT, plotW, plotH);
+
+        ctx.fillStyle = '#6B675E';
+        ctx.font = `500 ${9.5 * dpr}px "Inter", sans-serif`;
+        ctx.textAlign = 'center';
+        for (const f of [-0.8, -0.4, 0, 0.4, 0.8]) {
+          const rVal = f * viewRMax;
+          ctx.fillText(`${rVal.toFixed(1)}m`, rToX(rVal), padT + plotH + 16 * dpr);
+        }
+        ctx.textAlign = 'right';
+        for (let k = 0; k <= 4; k++) {
+          const zVal = (k / 4) * viewZMax;
+          ctx.fillText(`${zVal.toFixed(1)}`, padL - 6 * dpr, zToY(zVal) + 3 * dpr);
+        }
+      }
+
+      function drawAnimatedVectorArrow(ctx, arr, dpr, isSel, isHov) {
+        const { x1, y1, x2, y2, type, phaseOffset } = arr;
+        const dx = x2 - x1, dy = y2 - y1;
+        const baseLen = Math.hypot(dx, dy);
+        if (baseLen < 2) return;
+
+        // Smooth harmonic pulse along vector
+        const ph = (fluxPhase + (phaseOffset || 0)) % 1.0;
+        const scalePulse = simState.vecAnimPaused ? 1.0 : (0.93 + 0.13 * Math.sin(ph * Math.PI * 2));
+        const ex = x1 + dx * scalePulse;
+        const ey = y1 + dy * scalePulse;
+        const len = baseLen * scalePulse;
+
+        const baseCol = type === 'E' ? '#5A7FA0' : '#6C9A82';
+        const strokeCol = isSel ? '#C4694F' : isHov ? '#2B2A27' : baseCol;
+
+        ctx.save();
+        if (isSel || isHov) {
+          const mx = 0.5 * (x1 + ex), my = 0.5 * (y1 + ey);
+          ctx.strokeStyle = isSel ? '#C4694F' : 'rgba(60, 55, 45, 0.45)';
+          ctx.fillStyle = isSel ? 'rgba(196, 105, 79, 0.12)' : 'rgba(60, 55, 45, 0.06)';
+          ctx.lineWidth = 1.6 * dpr;
+          ctx.beginPath();
+          ctx.arc(mx, my, Math.max(10 * dpr, len * 0.65), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        ctx.strokeStyle = strokeCol;
+        ctx.fillStyle = strokeCol;
+        ctx.lineWidth = (isSel ? 2.4 : isHov ? 2.1 : 1.6) * dpr;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(ex, ey);
+        ctx.stroke();
+
+        // Harmonic flux pulse packet along vector shaft
+        if (!simState.vecAnimPaused) {
+          const px = x1 + (ex - x1) * ph;
+          const py = y1 + (ey - y1) * ph;
+          ctx.fillStyle = isSel ? '#C4694F' : '#FDFCF9';
+          ctx.beginPath();
+          ctx.arc(px, py, 1.9 * dpr, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Arrowhead
+        ctx.fillStyle = strokeCol;
+        const ang = Math.atan2(ey - y1, ex - x1);
+        const head = Math.min(7.5 * dpr, len * 0.42);
+        ctx.beginPath();
+        ctx.moveTo(ex, ey);
+        ctx.lineTo(ex - head * Math.cos(ang - 0.45), ey - head * Math.sin(ang - 0.45));
+        ctx.lineTo(ex - head * Math.cos(ang + 0.45), ey - head * Math.sin(ang + 0.45));
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function getConductorHalfProfile() {
+        const H = simState.H;
+        const Rb = simState.Rb_cm * 0.01;
+        const Rtip = Math.min(simState.Rtip_cm * 0.01, Rb);
+        const pts = [];
+
+        if (simState.shape === 'hemisphere') {
+          for (let k = 0; k <= 24; k++) {
+            const ang = (k / 24) * Math.PI * 0.5;
+            pts.push([H * Math.cos(ang), H * Math.sin(ang)]);
+          }
+          return pts;
+        }
+        if (simState.shape === 'flat') {
+          const rf = Math.min(Rtip, Rb * 0.92, H * 0.45);
+          pts.push([Rb, 0]);
+          pts.push([Rb, H - rf]);
+          for (let k = 0; k <= 10; k++) {
+            const ang = (k / 10) * Math.PI * 0.5;
+            pts.push([(Rb - rf) + rf * Math.cos(ang), (H - rf) + rf * Math.sin(ang)]);
+          }
+          pts.push([0, H]);
+          return pts;
+        }
+        const isCon = simState.shape === 'conical';
+        const hHead = isCon
+          ? Math.min(Math.max(2.6 * Rb, 0.16), 0.55 * H)
+          : (Math.abs(Rtip - Rb) < 1e-5 ? Rb : Math.min(Math.max(2.4 * Rb, Rtip), 0.50 * H));
+        const zNeck = Math.max(0.0, H - hHead);
+        const rCap = isCon ? Math.min(Rtip * 0.5, Rb * 0.85) : Rtip;
+        const zCenter = H - rCap;
+        pts.push([Rb, 0]);
+        pts.push([Rb, zNeck]);
+        for (let k = 0; k <= 14; k++) {
+          const ang = (k / 14) * Math.PI * 0.5;
+          pts.push([rCap * Math.cos(ang), zCenter + rCap * Math.sin(ang)]);
+        }
+        return pts;
+      }
+
+      // ======================================================================
+      // 6. THREE LINKED ANALYSIS CHARTS (RIGHT PANEL)
+      // ======================================================================
+      const chartAxial = document.getElementById('chart-axial');
+      const chartRadial = document.getElementById('chart-radial');
+      const chartImpulse = document.getElementById('chart-impulse');
+      const ctxAxial = chartAxial.getContext('2d');
+      const ctxRadial = chartRadial.getContext('2d');
+      const ctxImpulse = chartImpulse.getContext('2d');
+      const pinPalette = ['#C99A4B', '#6B675E'];
+
+      function syncSelectedVector() {
+        const q = queryAt(selectedVector.r, selectedVector.z);
+        selectedVector.V_kV = q.V_kV;
+        selectedVector.E_kVm = q.E_kVm;
+        selectedVector.B_mT = q.B_mT;
+
+        document.getElementById('probe-rz-badge').textContent = `r = ${selectedVector.r.toFixed(2)} m, z = ${selectedVector.z.toFixed(2)} m`;
+        document.getElementById('probe-e-val').textContent = `${q.E_kVm.toFixed(1)} kV/m`;
+        document.getElementById('probe-b-val').textContent = `${q.B_mT.toFixed(2)} mT`;
+        document.getElementById('probe-v-val').textContent = `${q.V_kV.toFixed(1)} kV`;
+        document.getElementById('card-bprobe').textContent = q.B_mT.toFixed(2);
+
+        document.getElementById('lbl-chart2-z').textContent = `z = ${selectedVector.z.toFixed(2)} m`;
+        document.getElementById('lbl-chart3-r').textContent = `r = ${selectedVector.r.toFixed(2)} m`;
+      }
+
+      function sizeCanvas(canvas) {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = Math.max(180, Math.floor(rect.width * dpr));
+        const h = Math.max(100, Math.floor(rect.height * dpr));
+        if (canvas.width !== w || canvas.height !== h) {
+          canvas.width = w;
+          canvas.height = h;
+        }
+        return { w, h, dpr };
+      }
+
+      function renderCharts() {
+        renderAxialChart();
+        renderRadialChart();
+        renderImpulseChart();
+      }
+
+      // Chart 1: Peluruhan Medan Aksial E(s)
+      function renderAxialChart() {
+        const { w, h, dpr } = sizeCanvas(chartAxial);
+        const padL = 34 * dpr, padR = 10 * dpr, padT = 10 * dpr, padB = 22 * dpr;
+        const pw = w - padL - padR, ph = h - padT - padB;
+        const sMax = 25.0;
+
+        let yMax = Math.max(10, Math.ceil(simMetrics.betaTip * 1.12));
+        for (const p of pinnedCurves) {
+          if (p.beta * 1.12 > yMax) yMax = Math.ceil(p.beta * 1.12);
+        }
+        yMax = Math.min(45, yMax);
+
+        const xFn = (sCm) => padL + (sCm / sMax) * pw;
+        const yFn = (val) => padT + (1.0 - Math.min(yMax, val) / yMax) * ph;
+
+        ctxAxial.clearRect(0, 0, w, h);
+        drawMiniGrid(ctxAxial, padL, padT, pw, ph, dpr, 0, sMax, 5, 0, yMax, yMax <= 15 ? 3 : 5, 's (cm)', 'E/E0');
+
+        if (simState.shape === 'hemisphere') {
+          ctxAxial.save();
+          ctxAxial.strokeStyle = '#6C9A82';
+          ctxAxial.lineWidth = 1.4 * dpr;
+          ctxAxial.setLineDash([4 * dpr, 3 * dpr]);
+          ctxAxial.beginPath();
+          const a = simState.H;
+          for (let k = 0; k <= 50; k++) {
+            const sCm = (k / 50) * sMax;
+            const eEx = 1.0 + 2.0 * Math.pow(a / (a + sCm * 0.01), 3);
+            const px = xFn(sCm), py = yFn(eEx);
+            if (k === 0) ctxAxial.moveTo(px, py);
+            else ctxAxial.lineTo(px, py);
+          }
+          ctxAxial.stroke();
+          ctxAxial.restore();
+        }
+
+        for (const pin of pinnedCurves) {
+          drawCurve(ctxAxial, xFn, yFn, pin.sCm, pin.ez, pin.color, 1.6 * dpr);
+        }
+
+        const activeS = simMetrics.sAxis_m.map((s) => s * 100);
+        drawCurve(ctxAxial, xFn, yFn, activeS, simMetrics.EzAxis_norm, '#5A7FA0', 2.1 * dpr);
+      }
+
+      // Chart 2: Profil Radial E(r) & B(r) at z_probe with vertical indicator at r_probe
+      function renderRadialChart() {
+        const { w, h, dpr } = sizeCanvas(chartRadial);
+        const padL = 34 * dpr, padR = 34 * dpr, padT = 10 * dpr, padB = 22 * dpr;
+        const pw = w - padL - padR, ph = h - padT - padB;
+        const { viewRMax } = getViewBounds();
+        const zp = selectedVector.z;
+
+        const rArr = [], eArr = [], bArr = [];
+        let maxE = 10, maxB = 5;
+        for (let k = 0; k <= 56; k++) {
+          const rVal = (k / 56) * viewRMax;
+          const q = queryAt(rVal, zp);
+          rArr.push(rVal);
+          eArr.push(q.inside ? 0 : q.E_kVm);
+          bArr.push(q.inside ? 0 : q.B_mT);
+          if (!q.inside && q.E_kVm > maxE) maxE = q.E_kVm;
+          if (!q.inside && q.B_mT > maxB) maxB = q.B_mT;
+        }
+        maxE *= 1.15;
+        maxB *= 1.15;
+
+        const xFn = (rVal) => padL + (rVal / viewRMax) * pw;
+        const yEFn = (eVal) => padT + (1.0 - eVal / maxE) * ph;
+        const yBFn = (bVal) => padT + (1.0 - bVal / maxB) * ph;
+
+        ctxRadial.clearRect(0, 0, w, h);
+        drawMiniGrid(ctxRadial, padL, padT, pw, ph, dpr, 0, viewRMax, viewRMax / 4, 0, maxE, maxE / 3, 'r (m)', 'kV/m');
+
+        ctxRadial.fillStyle = '#6C9A82';
+        ctxRadial.font = `500 ${8.5 * dpr}px "Inter", sans-serif`;
+        ctxRadial.textAlign = 'left';
+        for (let k = 0; k <= 3; k++) {
+          const bv = (k / 3) * maxB;
+          const y = padT + (1.0 - k / 3) * ph;
+          ctxRadial.fillText(`${bv.toFixed(0)}mT`, padL + pw + 3 * dpr, y + 3 * dpr);
+        }
+
+        drawCurve(ctxRadial, xFn, yEFn, rArr, eArr, '#5A7FA0', 2.0 * dpr);
+        drawCurve(ctxRadial, xFn, yBFn, rArr, bArr, '#6C9A82', 2.0 * dpr);
+
+        const rx = xFn(Math.min(viewRMax, selectedVector.r));
+        ctxRadial.save();
+        ctxRadial.strokeStyle = '#C4694F';
+        ctxRadial.lineWidth = 1.2 * dpr;
+        ctxRadial.setLineDash([3 * dpr, 2 * dpr]);
+        ctxRadial.beginPath();
+        ctxRadial.moveTo(rx, padT);
+        ctxRadial.lineTo(rx, padT + ph);
+        ctxRadial.stroke();
+        ctxRadial.restore();
+
+        ctxRadial.fillStyle = '#5A7FA0';
+        ctxRadial.beginPath(); ctxRadial.arc(rx, yEFn(selectedVector.E_kVm), 3.2 * dpr, 0, Math.PI * 2); ctxRadial.fill();
+        ctxRadial.fillStyle = '#6C9A82';
+        ctxRadial.beginPath(); ctxRadial.arc(rx, yBFn(selectedVector.B_mT), 3.2 * dpr, 0, Math.PI * 2); ctxRadial.fill();
+      }
+
+      // Chart 3: Respon Impuls Petir 10/350 µs showing B(t) and I(t) at r_probe
+      function renderImpulseChart() {
+        const { w, h, dpr } = sizeCanvas(chartImpulse);
+        const padL = 34 * dpr, padR = 34 * dpr, padT = 10 * dpr, padB = 22 * dpr;
+        const pw = w - padL - padR, ph = h - padT - padB;
+        const tMax = 500;
+
+        const bPeak = Math.max(0.1, selectedVector.B_mT);
+        const iPeak = Math.max(1.0, simState.I0_kA);
+        const maxB = bPeak * 1.15;
+        const maxI = iPeak * 1.15;
+
+        const tArr = [], bArr = [], iArr = [];
+        const tau1 = 19.0, tau2 = 485.0, eta = 0.93;
+        for (let k = 0; k <= 75; k++) {
+          const tUs = (k / 75) * tMax;
+          const r10 = Math.pow(tUs / tau1, 10);
+          const normI = tUs === 0 ? 0 : (1.0 / eta) * (r10 / (1.0 + r10)) * Math.exp(-tUs / tau2);
+          tArr.push(tUs);
+          bArr.push(bPeak * normI);
+          iArr.push(iPeak * normI);
+        }
+
+        const xFn = (tUs) => padL + (tUs / tMax) * pw;
+        const yBFn = (bv) => padT + (1.0 - bv / maxB) * ph;
+        const yIFn = (iv) => padT + (1.0 - iv / maxI) * ph;
+
+        ctxImpulse.clearRect(0, 0, w, h);
+        drawMiniGrid(ctxImpulse, padL, padT, pw, ph, dpr, 0, tMax, 100, 0, maxB, maxB / 3, 't (μs)', 'B (mT)');
+
+        ctxImpulse.fillStyle = '#5A7FA0';
+        ctxImpulse.font = `500 ${8.5 * dpr}px "Inter", sans-serif`;
+        ctxImpulse.textAlign = 'left';
+        for (let k = 0; k <= 3; k++) {
+          const iv = (k / 3) * maxI;
+          const y = padT + (1.0 - k / 3) * ph;
+          ctxImpulse.fillText(`${iv.toFixed(0)}kA`, padL + pw + 3 * dpr, y + 3 * dpr);
+        }
+
+        ctxImpulse.save();
+        ctxImpulse.setLineDash([4 * dpr, 3 * dpr]);
+        drawCurve(ctxImpulse, xFn, yIFn, tArr, iArr, '#5A7FA0', 1.6 * dpr);
+        ctxImpulse.restore();
+
+        drawCurve(ctxImpulse, xFn, yBFn, tArr, bArr, '#6C9A82', 2.1 * dpr);
+      }
+
+      function drawMiniGrid(ctx, padL, padT, pw, ph, dpr, xMin, xMax, xStep, yMin, yMax, yStep, xLbl, yLbl) {
+        ctx.strokeStyle = '#EFEBE2';
+        ctx.lineWidth = 1.0 * dpr;
+        ctx.font = `500 ${8.5 * dpr}px "Inter", sans-serif`;
+        ctx.fillStyle = '#6B675E';
+
+        for (let xv = xMin; xv <= xMax + 1e-6; xv += xStep) {
+          const px = padL + ((xv - xMin) / (xMax - xMin)) * pw;
+          ctx.beginPath(); ctx.moveTo(px, padT); ctx.lineTo(px, padT + ph); ctx.stroke();
+          ctx.textAlign = 'center';
+          ctx.fillText(xMax <= 5 ? xv.toFixed(1) : Math.round(xv).toString(), px, padT + ph + 11 * dpr);
+        }
+
+        for (let yv = yMin; yv <= yMax + 1e-6; yv += yStep) {
+          const py = padT + (1.0 - (yv - yMin) / (yMax - yMin)) * ph;
+          ctx.beginPath(); ctx.moveTo(padL, py); ctx.lineTo(padL + pw, py); ctx.stroke();
+          ctx.textAlign = 'right';
+          ctx.fillText(yMax <= 10 ? yv.toFixed(1) : Math.round(yv).toString(), padL - 4 * dpr, py + 3 * dpr);
+        }
+
+        ctx.strokeStyle = '#E6E1D6';
+        ctx.lineWidth = 1.0 * dpr;
+        ctx.strokeRect(padL, padT, pw, ph);
+
+        ctx.fillStyle = '#6B675E';
+        ctx.font = `500 ${8.5 * dpr}px "Inter", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.fillText(xLbl, padL + pw * 0.5, padT + ph + 20 * dpr);
+
+        ctx.save();
+        ctx.translate(9 * dpr, padT + ph * 0.5);
+        ctx.rotate(-Math.PI / 2);
+        ctx.fillText(yLbl, 0, 0);
+        ctx.restore();
+      }
+
+      function drawCurve(ctx, xFn, yFn, xArr, yArr, col, lw) {
+        if (!xArr || xArr.length < 2) return;
+        ctx.save();
+        ctx.strokeStyle = col;
+        ctx.lineWidth = lw;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        for (let k = 0; k < xArr.length; k++) {
+          const px = xFn(xArr[k]), py = yFn(yArr[k]);
+          if (k === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // ======================================================================
+      // 7. INTERACTIVE VECTOR CLICKING, HOVERING & 360° ORBIT CAMERA
+      // ======================================================================
+      let dragging = false;
+      let moved = false;
+      let lastX = 0, lastY = 0;
+
+      function segDist(px, py, x1, y1, x2, y2) {
+        const l2 = (x2 - x1) ** 2 + (y2 - y1) ** 2;
+        if (l2 === 0) return Math.hypot(px - x1, py - y1);
+        let t = ((px - x1) * (x2 - x1) + (py - y1) * (y2 - y1)) / l2;
+        t = Math.max(0, Math.min(1, t));
+        return Math.hypot(px - (x1 + t * (x2 - x1)), py - (y1 + t * (y2 - y1)));
+      }
+
+      function hitTestVector(cx, cy, dpr) {
+        let best = null;
+        let minD = 14 * dpr;
+        for (const hb of vectorHitboxes) {
+          const d = segDist(cx, cy, hb.x1, hb.y1, hb.x2, hb.y2);
+          if (d < minD) {
+            minD = d;
+            best = hb;
+          }
+        }
+        return best;
+      }
+
+      simCanvas.addEventListener('pointerdown', (e) => {
+        dragging = true;
+        moved = false;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        simCanvas.setPointerCapture(e.pointerId);
+      });
+
+      simCanvas.addEventListener('pointermove', (e) => {
+        const rect = simCanvas.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const cx = (e.clientX - rect.left) * dpr;
+        const cy = (e.clientY - rect.top) * dpr;
+
+        if (dragging) {
+          const dx = e.clientX - lastX;
+          const dy = e.clientY - lastY;
+          if (Math.hypot(dx, dy) > 3) moved = true;
+
+          if (simState.viewMode === '360') {
+            simState.camYaw = (simState.camYaw + dx * 0.011 + Math.PI * 2) % (Math.PI * 2);
+            simState.camPitch = Math.max(-0.22, Math.min(1.28, simState.camPitch + dy * 0.009));
+          }
+          lastX = e.clientX;
+          lastY = e.clientY;
+          return;
+        }
+
+        const hit = hitTestVector(cx, cy, dpr);
+        hoveredVector = hit;
+        const tt = document.getElementById('vector-tooltip');
+
+        if (hit) {
+          simCanvas.style.cursor = 'pointer';
+          tt.classList.remove('hidden');
+          const lx = Math.min(rect.width - 190, Math.max(10, e.clientX - rect.left + 12));
+          const ly = Math.min(rect.height - 115, Math.max(54, e.clientY - rect.top + 12));
+          tt.style.left = `${lx}px`;
+          tt.style.top = `${ly}px`;
+
+          document.getElementById('tt-head').textContent = hit.type === 'E'
+            ? 'Vektor Medan Listrik E'
+            : 'Vektor Medan Magnet B';
+          document.getElementById('tt-rz').textContent = `r = ${hit.r.toFixed(2)} m, z = ${hit.z.toFixed(2)} m`;
+          document.getElementById('tt-v').textContent = `V = ${hit.V_kV.toFixed(1)} kV`;
+          document.getElementById('tt-e').textContent = `|E| = ${hit.E_kVm.toFixed(1)} kV/m`;
+          document.getElementById('tt-b').textContent = `|B| = ${hit.B_mT.toFixed(2)} mT`;
+        } else {
+          simCanvas.style.cursor = simState.viewMode === '360' ? 'grab' : 'crosshair';
+          tt.classList.add('hidden');
+        }
+      });
+
+      simCanvas.addEventListener('pointerup', (e) => {
+        if (!moved) {
+          const rect = simCanvas.getBoundingClientRect();
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          const cx = (e.clientX - rect.left) * dpr;
+          const cy = (e.clientY - rect.top) * dpr;
+          const hit = hitTestVector(cx, cy, dpr);
+          if (hit) {
+            selectedVector = { ...hit };
+            syncSelectedVector();
+            showToast(`Titik dipindahkan ke r = ${hit.r.toFixed(2)} m, z = ${hit.z.toFixed(2)} m`);
+          }
+        }
+        dragging = false;
+      });
+
+      simCanvas.addEventListener('pointerleave', () => {
+        dragging = false;
+        hoveredVector = null;
+        document.getElementById('vector-tooltip').classList.add('hidden');
+      });
+
+      simCanvas.addEventListener('wheel', (e) => {
+        if (simState.viewMode === '360') {
+          e.preventDefault();
+          simState.camZoom = Math.max(0.55, Math.min(2.1, simState.camZoom * (e.deltaY > 0 ? 0.92 : 1.08)));
+        }
+      }, { passive: false });
+
+      // ======================================================================
+      // 8. SIDEBAR CONTROLS, PRESETS & CSV EXPORT
+      // ======================================================================
+      const slH = document.getElementById('sl-H');
+      const slRb = document.getElementById('sl-Rb');
+      const slRtip = document.getElementById('sl-Rtip');
+      const slE0 = document.getElementById('sl-E0');
+      const slI0 = document.getElementById('sl-I0');
+
+      function syncUI() {
+        if (simState.Rtip_cm > simState.Rb_cm) {
+          simState.Rtip_cm = simState.Rb_cm;
+          slRtip.value = simState.Rtip_cm.toFixed(1);
+        }
+        slRtip.max = simState.Rb_cm.toFixed(1);
+
+        const isHemi = simState.shape === 'hemisphere';
+        document.getElementById('group-Rb').style.opacity = isHemi ? '0.45' : '1';
+        document.getElementById('group-Rtip').style.opacity = isHemi ? '0.45' : '1';
+        slRb.disabled = isHemi;
+        slRtip.disabled = isHemi;
+
+        // Highlight active shape card
+        document.querySelectorAll('.shape-card').forEach((card) => {
+          const isMatch = card.dataset.shape === simState.shape;
+          const svg = card.querySelector('svg');
+          const span = card.querySelector('span');
+          if (isMatch) {
+            card.className = 'shape-card flex flex-col items-center justify-center gap-1.5 p-2.5 rounded-xl border border-[#5A7FA0] bg-[#F6F4EF] text-[#2B2A27] transition cursor-pointer';
+            if (svg) svg.classList.add('text-[#5A7FA0]');
+            if (span) { span.classList.remove('font-medium'); span.classList.add('font-semibold'); }
+          } else {
+            card.className = 'shape-card flex flex-col items-center justify-center gap-1.5 p-2.5 rounded-xl border border-[#E6E1D6] bg-white hover:bg-[#F6F4EF] text-[#6B675E] transition cursor-pointer';
+            if (svg) svg.classList.remove('text-[#5A7FA0]');
+            if (span) { span.classList.remove('font-semibold'); span.classList.add('font-medium'); }
+          }
+        });
+
+        // Sync top preset pill highlight
+        document.querySelectorAll('.preset-btn').forEach((btn) => {
+          const isMatch = btn.dataset.preset === simState.shape;
+          btn.className = isMatch
+            ? 'preset-btn px-3 py-1.5 rounded-lg bg-[#5A7FA0] border border-[#5A7FA0] text-xs font-semibold text-white transition whitespace-nowrap cursor-pointer'
+            : 'preset-btn px-3 py-1.5 rounded-lg bg-white hover:bg-[#F6F4EF] border border-[#E6E1D6] text-xs font-medium text-[#6B675E] transition whitespace-nowrap cursor-pointer';
+        });
+
+        document.getElementById('badge-H').textContent = `${simState.H.toFixed(2)} m`;
+        document.getElementById('badge-Rb').textContent = `${simState.Rb_cm.toFixed(1)} cm`;
+        document.getElementById('badge-Rtip').textContent = `${simState.Rtip_cm.toFixed(1)} cm`;
+        document.getElementById('badge-E0').textContent = `${simState.E0_kVm} kV/m`;
+        document.getElementById('badge-I0').textContent = `${simState.I0_kA} kA`;
+      }
+
+      function updateSimulation() {
+        syncUI();
+        solveFields();
+      }
+
+      document.querySelectorAll('.shape-card').forEach((card) => {
+        card.addEventListener('click', () => {
+          simState.shape = card.dataset.shape;
+          if (simState.shape === 'hemisphere' && simState.H > 1.5) {
+            simState.H = 1.00;
+            slH.value = '1.00';
+          }
+          updateSimulation();
+        });
+      });
+
+      slH.addEventListener('input', (e) => { simState.H = parseFloat(e.target.value); updateSimulation(); });
+      slRb.addEventListener('input', (e) => { simState.Rb_cm = parseFloat(e.target.value); updateSimulation(); });
+      slRtip.addEventListener('input', (e) => { simState.Rtip_cm = parseFloat(e.target.value); updateSimulation(); });
+      slE0.addEventListener('input', (e) => { simState.E0_kVm = parseFloat(e.target.value); updateSimulation(); });
+      slI0.addEventListener('input', (e) => { simState.I0_kA = parseFloat(e.target.value); updateSimulation(); });
+
+      document.getElementById('chk-E').addEventListener('change', (e) => { simState.showE = e.target.checked; });
+      document.getElementById('chk-B').addEventListener('change', (e) => { simState.showB = e.target.checked; });
+      document.getElementById('chk-V').addEventListener('change', (e) => { simState.showV = e.target.checked; });
+      document.getElementById('chk-BD').addEventListener('change', (e) => { simState.showBD = e.target.checked; });
+
+      document.querySelectorAll('.preset-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const p = btn.dataset.preset;
+          if (p === 'tapered') {
+            simState.shape = 'tapered'; simState.H = 2.00; simState.Rb_cm = 5.0; simState.Rtip_cm = 1.5;
+          } else if (p === 'conical') {
+            simState.shape = 'conical'; simState.H = 2.00; simState.Rb_cm = 5.0; simState.Rtip_cm = 1.0;
+          } else if (p === 'flat') {
+            simState.shape = 'flat'; simState.H = 2.00; simState.Rb_cm = 5.0; simState.Rtip_cm = 1.2;
+          } else if (p === 'hemisphere') {
+            simState.shape = 'hemisphere'; simState.H = 1.00; simState.Rb_cm = 10.0; simState.Rtip_cm = 10.0;
+          }
+          slH.value = simState.H;
+          slRb.value = simState.Rb_cm;
+          slRtip.value = simState.Rtip_cm;
+          updateSimulation();
+        });
+      });
+
+      const btnView360 = document.getElementById('btn-view-360');
+      const btnView2D = document.getElementById('btn-view-2d');
+      btnView360.addEventListener('click', () => {
+        simState.viewMode = '360';
+        btnView360.className = 'px-2.5 py-1 rounded-md text-xs font-semibold bg-[#5A7FA0] text-white transition cursor-pointer';
+        btnView2D.className = 'px-2.5 py-1 rounded-md text-xs font-medium text-[#6B675E] hover:text-[#2B2A27] transition cursor-pointer';
+      });
+      btnView2D.addEventListener('click', () => {
+        simState.viewMode = '2d';
+        btnView2D.className = 'px-2.5 py-1 rounded-md text-xs font-semibold bg-[#5A7FA0] text-white transition cursor-pointer';
+        btnView360.className = 'px-2.5 py-1 rounded-md text-xs font-medium text-[#6B675E] hover:text-[#2B2A27] transition cursor-pointer';
+      });
+
+      document.getElementById('btn-vec-pause').addEventListener('click', () => {
+        simState.vecAnimPaused = !simState.vecAnimPaused;
+        document.getElementById('vec-pause-icon').innerHTML = simState.vecAnimPaused ? '&#9654;' : '&#10074;&#10074;';
+        document.getElementById('vec-pause-text').textContent = simState.vecAnimPaused ? 'Lanjut Animasi' : 'Jeda Animasi';
+      });
+
+      document.getElementById('btn-reset-cam').addEventListener('click', () => {
+        simState.camYaw = 0.62;
+        simState.camPitch = 0.36;
+        simState.camZoom = 1.0;
+        showToast('Kamera dikembalikan ke posisi awal.');
+      });
+
+      document.getElementById('btn-pin-curve').addEventListener('click', () => {
+        if (pinnedCurves.length >= 2) pinnedCurves.shift();
+        pinnedCurves.push({
+          sCm: simMetrics.sAxis_m.map((s) => s * 100),
+          ez: [...simMetrics.EzAxis_norm],
+          beta: simMetrics.betaTip,
+          color: pinPalette[pinnedCurves.length % pinPalette.length],
+        });
+        showToast('Kurva disematkan.');
+      });
+      document.getElementById('btn-clear-pin').addEventListener('click', () => {
+        pinnedCurves = [];
+        showToast('Kurva dihapus.');
+      });
+
+      document.getElementById('btn-export-csv').addEventListener('click', () => {
+        let csv = 's_cm,Ez_over_E0,Ez_kVm\n';
+        for (let k = 0; k < simMetrics.sAxis_m.length; k++) {
+          const sCm = (simMetrics.sAxis_m[k] * 100).toFixed(3);
+          const norm = simMetrics.EzAxis_norm[k].toFixed(5);
+          const kvm = (simMetrics.EzAxis_norm[k] * simState.E0_kVm).toFixed(3);
+          csv += `${sCm},${norm},${kvm}\n`;
+        }
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `laplacefield_${simState.shape}_H${simState.H.toFixed(2)}.csv`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+        showToast('Data berhasil diekspor ke CSV.');
+      });
+
+      window.onload = function () {
+        updateSimulation();
+        requestAnimationFrame(animateHero);
+        requestAnimationFrame(animateSimulation);
+      };
+    })();
+  </script>
+<script>
+(function () {
+  document.addEventListener('pointerdown', function (e) {
+    var t = e.target.closest('button,label,.shape-card,.preset-btn');
+    if (!t) return;
+    t.classList.remove('fx-pulse'); void t.offsetWidth; t.classList.add('fx-pulse');
+    setTimeout(function () { t.classList.remove('fx-pulse'); }, 520);
+  });
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest('.shape-card,.preset-btn,#btn-view-360,#btn-view-2d')) return;
+    var c = document.getElementById('sim-canvas');
+    if (c) { c.classList.remove('fx-morph'); void c.offsetWidth; c.classList.add('fx-morph'); }
+  });
+  ['card-beta','card-emax','card-bprobe','probe-e-val','probe-b-val','probe-v-val'].forEach(function (id) {
+    var el = document.getElementById(id); if (!el) return;
+    var last = '', raf = 0;
+    new MutationObserver(function () {
+      var txt = el.textContent; if (txt === last) return;
+      var m = txt.match(/^(-?\d+(?:\.\d+)?)(.*)$/); if (!m) return;
+      var to = parseFloat(m[1]), dec = (m[1].split('.')[1] || '').length, suf = m[2];
+      var from = el.dataset.v !== undefined ? parseFloat(el.dataset.v) : to;
+      el.dataset.v = to; if (from === to) return;
+      cancelAnimationFrame(raf); var t0 = performance.now();
+      (function step(n) {
+        var k = Math.min(1, (n - t0) / 380), q = 1 - Math.pow(1 - k, 3);
+        last = (from + (to - from) * q).toFixed(dec) + suf; el.textContent = last;
+        if (k < 1) raf = requestAnimationFrame(step);
+      })(t0);
+    }).observe(el, { childList: true, characterData: true, subtree: true });
+  });
+})();
+</script>
+</body>
+</html>
